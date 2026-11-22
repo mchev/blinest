@@ -149,10 +149,10 @@ onMounted(() => {
                 result
                   ? {}
                   : puzzleMode === 'zoom' || puzzleMode === 'both'
-                  ? {
-                      transform: `scale(2) translate(${zoomPosition.x}%, ${zoomPosition.y}%)`,
-                    }
-                  : {}
+                    ? {
+                        transform: `scale(2) translate(${zoomPosition.x}%, ${zoomPosition.y}%)`,
+                      }
+                    : {}
               "
             />
             <div v-else class="flex h-full w-full items-center justify-center text-4xl font-bold text-neutral-500">?</div>

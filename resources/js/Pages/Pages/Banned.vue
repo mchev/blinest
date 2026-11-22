@@ -17,8 +17,7 @@ defineProps({
       </template>
       <div class="prose prose-invert" v-if="ban">
         <p>
-          <b>{{ __('Reason for ban:') }}</b
-          ><br />{{ ban.comment }}
+          <b>{{ __('Reason for ban:') }}</b><br />{{ ban.comment }}
         </p>
         <p>
           <b>{{ __('The eviction from the site ends on:') }}</b> <br />{{ ban.expired_at }}

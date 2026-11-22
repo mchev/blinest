@@ -99,15 +99,15 @@ const maxWidthClass = computed(() => {
 <template>
   <teleport to="body">
     <transition leave-active-class="duration-200">
-      <div v-show="show" class="fixed inset-0 z-50 overflow-y-auto px-4 py-6 pb-24 sm:px-0 sm:pb-6" scroll-region>
+      <div v-show="show" class="fixed inset-0 isolate z-50 overflow-y-auto px-4 py-6 pb-24 sm:px-0 sm:pb-6" scroll-region>
         <transition enter-active-class="ease-out duration-300" enter-from-class="opacity-0" enter-to-class="opacity-100" leave-active-class="ease-in duration-200" leave-from-class="opacity-100" leave-to-class="opacity-0">
-          <div v-show="show" class="fixed inset-0 transform transition-all" @click="close">
+          <div v-show="show" class="fixed inset-0 z-0 transform transition-all" @click="close">
             <div class="retro-modal-overlay" />
           </div>
         </transition>
 
         <transition enter-active-class="ease-out duration-300" enter-from-class="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" enter-to-class="opacity-100 translate-y-0 sm:scale-100" leave-active-class="ease-in duration-200" leave-from-class="opacity-100 translate-y-0 sm:scale-100" leave-to-class="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95">
-          <div v-show="show" ref="dialogRef" role="dialog" aria-modal="true" tabindex="-1" class="retro-modal-panel mx-auto mb-6 w-full max-w-[calc(100vw-2rem)] transform transition-all focus:outline-none" :class="maxWidthClass" :aria-labelledby="labelledBy ?? undefined" :aria-label="!labelledBy && ariaLabel ? ariaLabel : undefined">
+          <div v-show="show" ref="dialogRef" role="dialog" aria-modal="true" tabindex="-1" class="retro-modal-panel relative z-10 mx-auto mb-6 w-full max-w-[calc(100vw-2rem)] transform transition-all focus:outline-none" :class="maxWidthClass" :aria-labelledby="labelledBy ?? undefined" :aria-label="!labelledBy && ariaLabel ? ariaLabel : undefined">
             <slot v-if="show" />
           </div>
         </transition>

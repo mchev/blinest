@@ -62,15 +62,7 @@ const handleReasonClick = (reason) => {
 <template>
   <Dropdown v-if="!track.user_voted_down" placement="top-end" :overlay="false" class="room-track-vote-dropdown">
     <template #default>
-      <button
-        type="button"
-        class="room-track-vote room-track-vote--down"
-        :title="__('Downvote this track')"
-        :aria-label="__('Downvote this track')"
-        :aria-pressed="false"
-        :aria-haspopup="true"
-        :disabled="submitting"
-      >
+      <button type="button" class="room-track-vote room-track-vote--down" :title="__('Downvote this track')" :aria-label="__('Downvote this track')" :aria-pressed="false" :aria-haspopup="true" :disabled="submitting">
         <span class="room-track-vote__icon" aria-hidden="true">
           <Icon name="thumb-down" class="h-3.5 w-3.5" />
         </span>
@@ -82,13 +74,7 @@ const handleReasonClick = (reason) => {
         <p class="room-downvote-menu__title">{{ __('Why are you downvoting?') }}</p>
         <ul class="room-downvote-menu__list" role="menu">
           <li v-for="reason in DOWNVOTE_REASONS" :key="reason.value" role="none">
-            <button
-              type="button"
-              class="room-downvote-menu__option"
-              role="menuitem"
-              :disabled="submitting"
-              @click="handleReasonClick(reason.value)"
-            >
+            <button type="button" class="room-downvote-menu__option" role="menuitem" :disabled="submitting" @click="handleReasonClick(reason.value)">
               {{ __(reason.label) }}
             </button>
           </li>
@@ -97,16 +83,7 @@ const handleReasonClick = (reason) => {
     </template>
   </Dropdown>
 
-  <button
-    v-else
-    type="button"
-    class="room-track-vote room-track-vote--down room-track-vote--down-active"
-    :title="__('Remove downvote')"
-    :aria-label="__('Remove downvote')"
-    :aria-pressed="true"
-    :disabled="submitting"
-    @click="handleTriggerClick"
-  >
+  <button v-else type="button" class="room-track-vote room-track-vote--down room-track-vote--down-active" :title="__('Remove downvote')" :aria-label="__('Remove downvote')" :aria-pressed="true" :disabled="submitting" @click="handleTriggerClick">
     <span class="room-track-vote__icon" aria-hidden="true">
       <Icon name="thumb-down" class="h-3.5 w-3.5" />
     </span>

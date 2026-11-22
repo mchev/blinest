@@ -42,16 +42,7 @@ const voteUp = async () => {
 
 <template>
   <div class="room-track-votes" :class="variant === 'mobile' ? 'room-track-votes--mobile' : 'room-track-votes--desktop'">
-    <button
-      type="button"
-      class="room-track-vote room-track-vote--up"
-      :class="{ 'room-track-vote--up-active': track.user_voted_up }"
-      :title="__('Upvote this track')"
-      :aria-label="__('Upvote this track')"
-      :aria-pressed="track.user_voted_up"
-      :disabled="submittingUp"
-      @click="voteUp"
-    >
+    <button type="button" class="room-track-vote room-track-vote--up" :class="{ 'room-track-vote--up-active': track.user_voted_up }" :title="__('Upvote this track')" :aria-label="__('Upvote this track')" :aria-pressed="track.user_voted_up" :disabled="submittingUp" @click="voteUp">
       <span class="room-track-vote__icon" aria-hidden="true">
         <Icon name="thumb-up" class="h-3.5 w-3.5" />
       </span>

@@ -68,15 +68,15 @@ const __ = (key, replace = {}) => {
 
 // Get XP data from props or user
 const currentXpValue = computed(() => {
-  return props.currentXp !== null ? props.currentXp : user?.current_xp ?? 0
+  return props.currentXp !== null ? props.currentXp : (user?.current_xp ?? 0)
 })
 
 const xpForNext = computed(() => {
-  return props.xpForNextLevel !== null ? props.xpForNextLevel : user?.xp_for_next_level ?? 100
+  return props.xpForNextLevel !== null ? props.xpForNextLevel : (user?.xp_for_next_level ?? 100)
 })
 
 const totalXpValue = computed(() => {
-  return props.totalXp !== null ? props.totalXp : user?.total_xp ?? 0
+  return props.totalXp !== null ? props.totalXp : (user?.total_xp ?? 0)
 })
 
 // Check if badge should be clickable (has all necessary data or is current user)

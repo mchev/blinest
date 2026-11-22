@@ -1,3 +1,23 @@
+@utility game-btn-play {
+  @apply relative flex min-h-[44px] w-full items-center justify-center gap-2 overflow-hidden rounded-lg px-4 text-xs font-bold uppercase tracking-[0.14em] text-white;
+  @apply transition-all duration-200;
+  @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 focus-visible:ring-offset-2 focus-visible:ring-offset-brand-midnight;
+  @apply active:scale-[0.98];
+}
+
+@utility game-btn-play-join {
+  @apply game-btn-play bg-brand-accent-dark hover:bg-brand-accent;
+  box-shadow: inset 0 -2px 0 rgb(var(--color-accent-dark));
+}
+
+@utility retro-title {
+  @apply truncate text-base font-bold uppercase tracking-[0.12em] sm:text-lg;
+}
+
+@utility retro-title--accent {
+  @apply text-brand-accent-light;
+}
+
 @layer components {
   /* ── Surfaces ── */
   .surface-card {
@@ -23,7 +43,9 @@
   /* ── Retro panels (HUD) ── */
   .retro-panel {
     @apply relative overflow-hidden rounded-xl border border-white/10 bg-brand-deep;
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 16px 48px rgb(0 0 0 / 0.35);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.06),
+      0 16px 48px rgb(0 0 0 / 0.35);
   }
 
   /* ── Section headers ── */
@@ -42,7 +64,7 @@
   }
 
   .retro-title {
-    @apply truncate text-base font-bold uppercase tracking-[0.12em] sm:text-lg;
+    @apply retro-title;
   }
 
   .retro-title--primary {
@@ -54,7 +76,7 @@
   }
 
   .retro-title--accent {
-    @apply text-brand-accent-light;
+    @apply retro-title--accent;
   }
 
   .retro-title--secondary {
@@ -78,8 +100,16 @@
   }
 
   .retro-select {
-    @apply form-select min-w-[11rem] rounded-lg border border-white/10 bg-brand-deep py-2 pl-3 pr-8 text-sm text-white;
-    @apply focus:ring-white/10;
+    @apply relative block min-w-[11rem] w-full appearance-none rounded-lg border border-white/10 bg-brand-deep py-2 pl-3 pr-8 text-left font-sans text-sm leading-normal text-white transition-all duration-200;
+    @apply focus:border-white/30 focus:ring-2 focus:ring-white/10;
+    background-image: url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAQCAYAAAAMJL+VAAAABGdBTUEAALGPC/xhBQAAAQtJREFUOBG1lEEOgjAQRalbGj2OG9caOACn4ALGtfEuHACiazceR1PWOH/CNA3aMiTaBDpt/7zPdBKy7M/DCL9pGkvxxVp7KsvyJftL5rZt1865M+Ucq6pyyF3hNcI7Cuu+728QYn/JQA5yKaempxuZmQngOwEaYx55nu+1lQh8GIatMGi+01NwBcEmhxBqK4nAPZJ78K0KKFAJmR3oPp8+Iwgob0Oa6+TLoeCvRx+mTUYf/FVBGTPRwDkfLxnaSrRwcH0FWhNOmrkWYbE2XEicqgSa1J0LQ+aPCuQgZiLnwewbGuz5MGoAhcIkCQcjaTBjMgtXGURMVHC1wcQEy0J+Zlj8bKAnY1/UzDe2dbAVqfXn6wAAAABJRU5ErkJggg==');
+    background-size: 0.7rem;
+    background-repeat: no-repeat;
+    background-position: right 0.7rem center;
+
+    &::-ms-expand {
+      @apply opacity-0;
+    }
   }
 
   .retro-select:focus {
@@ -89,33 +119,49 @@
   /* ── Cards ── */
   .game-card {
     @apply relative overflow-hidden rounded-lg border border-white/10 bg-brand-deep transition duration-300 ease-out;
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 4px 16px rgb(0 0 0 / 0.28);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.06),
+      0 4px 16px rgb(0 0 0 / 0.28);
   }
 
   .group:hover .game-card,
   .game-card:focus-within {
     @apply border-white/20;
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 6px 20px rgb(0 0 0 / 0.32);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.07),
+      0 6px 20px rgb(0 0 0 / 0.32);
   }
 
   .game-card--live {
     @apply border-brand-primary/30;
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 4px 16px rgb(0 0 0 / 0.28), 0 0 8px rgb(var(--color-primary) / 0.06);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.07),
+      0 4px 16px rgb(0 0 0 / 0.28),
+      0 0 8px rgb(var(--color-primary) / 0.06);
   }
 
   .group:hover .game-card--live,
   .game-card--live:focus-within {
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 6px 20px rgb(0 0 0 / 0.32), 0 0 10px rgb(var(--color-primary) / 0.08);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.08),
+      0 6px 20px rgb(0 0 0 / 0.32),
+      0 0 10px rgb(var(--color-primary) / 0.08);
   }
 
   .game-card--hot {
     @apply border-brand-secondary/35;
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 4px 16px rgb(0 0 0 / 0.28), 0 0 10px rgb(var(--color-secondary) / 0.14);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.07),
+      0 4px 16px rgb(0 0 0 / 0.28),
+      0 0 10px rgb(var(--color-secondary) / 0.14);
   }
 
   .group:hover .game-card--hot,
   .game-card--hot:focus-within {
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 6px 20px rgb(0 0 0 / 0.32), 0 0 14px rgb(var(--color-secondary) / 0.18);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.08),
+      0 6px 20px rgb(0 0 0 / 0.32),
+      0 0 14px rgb(var(--color-secondary) / 0.18);
   }
 
   .game-card__scanlines {
@@ -194,10 +240,7 @@
 
   /* ── Buttons ── */
   .game-btn-play {
-    @apply relative flex min-h-[44px] w-full items-center justify-center gap-2 overflow-hidden rounded-lg px-4 text-xs font-bold uppercase tracking-[0.14em] text-white;
-    @apply transition-all duration-200;
-    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 focus-visible:ring-offset-2 focus-visible:ring-offset-brand-midnight;
-    @apply active:scale-[0.98];
+    @apply game-btn-play;
   }
 
   .game-btn-play::after {
@@ -218,8 +261,7 @@
   }
 
   .game-btn-play-join {
-    @apply game-btn-play bg-brand-accent-dark hover:bg-brand-accent;
-    box-shadow: inset 0 -2px 0 rgb(var(--color-accent-dark));
+    @apply game-btn-play-join;
   }
 
   .game-btn-play-secondary {
@@ -229,7 +271,9 @@
 
   .game-btn-play-neutral {
     @apply game-btn-play bg-brand-deep-hover hover:bg-brand-deep;
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), inset 0 -2px 0 rgb(var(--color-midnight));
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.08),
+      inset 0 -2px 0 rgb(var(--color-midnight));
   }
 
   .game-btn-secondary {
@@ -452,7 +496,9 @@
 
   .retro-card {
     @apply flex h-auto flex-col rounded-xl border border-white/10 bg-brand-deep;
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 12px 40px rgb(0 0 0 / 0.35);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.06),
+      0 12px 40px rgb(0 0 0 / 0.35);
   }
 
   .retro-card:hover {
@@ -1443,7 +1489,9 @@
 @keyframes room-input-flash-good {
   0% {
     border-color: rgb(var(--color-accent) / 0.95);
-    box-shadow: 0 0 0 0 rgb(var(--color-accent) / 0.55), 0 0 18px rgb(var(--color-accent) / 0.22);
+    box-shadow:
+      0 0 0 0 rgb(var(--color-accent) / 0.55),
+      0 0 18px rgb(var(--color-accent) / 0.22);
     transform: scale(1.012);
   }
 
@@ -1463,7 +1511,9 @@
 @keyframes room-input-flash-almost {
   0% {
     border-color: rgb(var(--color-secondary) / 0.95);
-    box-shadow: 0 0 0 0 rgb(var(--color-secondary) / 0.5), 0 0 16px rgb(var(--color-secondary) / 0.2);
+    box-shadow:
+      0 0 0 0 rgb(var(--color-secondary) / 0.5),
+      0 0 16px rgb(var(--color-secondary) / 0.2);
     transform: scale(1.014);
   }
 
@@ -1475,7 +1525,9 @@
 
   55% {
     border-color: rgb(var(--color-secondary) / 0.9);
-    box-shadow: 0 0 0 1px rgb(var(--color-secondary) / 0.35), 0 0 14px rgb(var(--color-secondary) / 0.18);
+    box-shadow:
+      0 0 0 1px rgb(var(--color-secondary) / 0.35),
+      0 0 14px rgb(var(--color-secondary) / 0.18);
     transform: scale(1.012);
   }
 
@@ -1497,7 +1549,9 @@
   12% {
     transform: translateX(-5px);
     border-color: rgb(var(--color-danger) / 0.9);
-    box-shadow: 0 0 0 0 rgb(var(--color-danger) / 0.45), 0 0 14px rgb(var(--color-danger) / 0.22);
+    box-shadow:
+      0 0 0 0 rgb(var(--color-danger) / 0.45),
+      0 0 14px rgb(var(--color-danger) / 0.22);
   }
 
   24% {

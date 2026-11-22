@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { usePage } from '@inertiajs/vue3'
 import { useAdsDisabled } from '@/composables/useAdsDisabled'
-import { pushAdsenseSlot, shouldServeAds } from '@/ads'
+import { pushAdsenseSlot, shouldServeAds } from '@/monetization/slots'
 
 const props = defineProps({
   adSlot: {
@@ -70,14 +70,7 @@ watch(visible, (isVisible) => {
 </script>
 
 <template>
-  <div v-if="visible" class="adsense-slot overflow-hidden rounded-xl border border-slate-700/40 bg-slate-800/20" :class="[compact ? 'min-h-[60px]' : 'min-h-[90px]', wrapperClass]">
-    <ins
-      class="adsbygoogle"
-      style="display: block"
-      :data-ad-client="clientId"
-      :data-ad-slot="adSlot ?? defaultSlot"
-      data-ad-format="auto"
-      data-full-width-responsive="true"
-    />
+  <div v-if="visible" class="publisher-slot overflow-hidden rounded-xl border border-slate-700/40 bg-slate-800/20" :class="[compact ? 'min-h-[60px]' : 'min-h-[90px]', wrapperClass]">
+    <ins class="adsbygoogle" style="display: block" :data-ad-client="clientId" :data-ad-slot="adSlot ?? defaultSlot" data-ad-format="auto" data-full-width-responsive="true" />
   </div>
 </template>

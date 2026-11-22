@@ -9,6 +9,8 @@
         @endproduction
 
         <meta charset="utf-8">
+        <link rel="preconnect" href="https://fonts.bunny.net" crossorigin>
+        <link rel="stylesheet" href="https://fonts.bunny.net/css?family=poppins:300">
         @head
 
         @production

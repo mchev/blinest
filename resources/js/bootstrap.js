@@ -1,6 +1,3 @@
-import _ from 'lodash'
-window._ = _
-
 import __ from './translation'
 window.__ = __
 

@@ -98,7 +98,7 @@ const focusTab = (tabId) => {
 
 const onTabKeydown = (event, index) => {
   const tabIds = tabs.value.map((tab) => tab.id)
-  let nextIndex = index
+  let nextIndex
 
   switch (event.key) {
     case 'ArrowRight':

@@ -1,6 +1,7 @@
 import Echo from 'laravel-echo'
-
 import Pusher from 'pusher-js'
+
+// Reverb uses the Pusher protocol (laravel-echo 2.x + pusher-js 8.x). Config matches Laravel broadcasting docs.
 window.Pusher = Pusher
 
 window.Echo = new Echo({

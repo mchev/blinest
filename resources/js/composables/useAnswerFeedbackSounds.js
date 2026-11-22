@@ -102,7 +102,7 @@ function renderToneBuffer(context, { frequency, duration, type = 'sine', delay =
     const t = i / sampleRate
     const frame = delayFrames + i
     const envelopeValue = Math.pow(1 - i / toneFrames, envelope)
-    let sample = 0
+    let sample
 
     if (type === 'triangle') {
       sample = (2 / Math.PI) * Math.asin(Math.sin(2 * Math.PI * frequency * t))

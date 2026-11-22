@@ -18,7 +18,7 @@
         "james-heinrich/getid3": "^1.9",
         "jwilsson/spotify-web-api-php": "^6.1",
         "laravel/framework": "^13.0",
-        "laravel/head": "^0.2",
+        "laravel/head": "^0.3",
         "laravel/horizon": "^5.22",
         "laravel/nightwatch": "^1.11",
         "laravel/reverb": "^1.0",
@@ -87,9 +87,7 @@
         "ci:check": [
             "Composer\\Config::disableProcessTimeout",
             "vendor/bin/pint --test",
-            "npm run lint:check",
-            "npm run format:check",
-            "npm run types:check",
+            "npm run ci:check",
             "@test"
         ],
         "dev": [
@@ -105,10 +103,7 @@
     "config": {
         "optimize-autoloader": true,
         "preferred-install": "dist",
-        "sort-packages": true,
-        "allow-plugins": {
-            "dealerdirect/phpcodesniffer-composer-installer": true
-        }
+        "sort-packages": true
     },
     "minimum-stability": "stable",
     "prefer-stable": true

@@ -45,6 +45,20 @@ class PlaylistCsvExportTest extends TestCase
             ->assertOk();
     }
 
+    public function test_export_handles_track_without_created_at(): void
+    {
+        [$owner, $playlist] = $this->createPlaylistWithTrack();
+
+        $track = $playlist->tracks()->first();
+        $track->forceFill(['created_at' => null])->save();
+
+        $response = $this->actingAs($owner)
+            ->get(route('playlists.export', $playlist));
+
+        $response->assertOk();
+        $this->assertStringContainsString('Daft Punk', $response->streamedContent());
+    }
+
     public function test_unauthorized_user_cannot_export_playlist(): void
     {
         [, $playlist] = $this->createPlaylistWithTrack();

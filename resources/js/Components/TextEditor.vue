@@ -1,7 +1,12 @@
 <script setup>
-import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
+import { ref, watch, onMounted, onBeforeUnmount, useAttrs, useId } from 'vue'
 import { Editor, EditorContent } from '@tiptap/vue-3'
 import StarterKit from '@tiptap/starter-kit'
+
+defineOptions({ inheritAttrs: false })
+
+const attrs = useAttrs()
+const id = useId()
 
 const props = defineProps({
   label: String,
@@ -16,15 +21,6 @@ const emit = defineEmits(['update:modelValue'])
 
 const editor = ref(null)
 
-// const editor = useEditor({
-//   content: '<p>I’m running Tiptap with Vue.js. 🎉</p>',
-//   extensions: [StarterKit],
-//   onUpdate({ editor }) {
-//     console.log(editor.value)
-//     //emit('update:modelValue', editor)
-//   },
-// })
-
 watch(
   () => props.modelValue,
   (value) => {
@@ -32,7 +28,7 @@ watch(
     if (isSame) {
       return
     }
-    editor.value.commands.setContent(value, false)
+    editor.value.commands.setContent(value, { emitUpdate: false })
   },
 )
 
@@ -51,7 +47,7 @@ onBeforeUnmount(() => {
 })
 </script>
 <template>
-  <div class="$attrs.class">
+  <div :class="attrs.class">
     <label v-if="label" class="form-label" :for="id">{{ label }}:</label>
     <div v-if="editor" class="mb-2 text-sm">
       <button class="mr-1 rounded border p-1" type="button" @click="editor.chain().focus().toggleBold().run()" :disabled="!editor.can().chain().focus().toggleBold().run()" :class="{ 'bg-neutral-600': editor.isActive('bold') }">bold</button>
@@ -76,7 +72,7 @@ onBeforeUnmount(() => {
       <button class="mr-1 rounded border p-1" type="button" @click="editor.chain().focus().undo().run()" :disabled="!editor.can().chain().focus().undo().run()">undo</button>
       <button class="mr-1 rounded border p-1" type="button" @click="editor.chain().focus().redo().run()" :disabled="!editor.can().chain().focus().redo().run()">redo</button>
     </div>
-    <editor-content :editor="editor" @update="$emit('update:modelValue', $event.target.value)" class="prose prose-invert w-full rounded border border-neutral-500 p-1 text-inherit" :class="{ error: error }" />
+    <editor-content :editor="editor" class="prose prose-invert w-full rounded border border-neutral-500 p-1 text-inherit" :class="{ error: error }" />
     <div v-if="error" class="form-error">{{ error }}</div>
   </div>
 </template>

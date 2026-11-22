@@ -819,9 +819,7 @@ onUnmounted(() => {
                     </div>
                   </div>
                   <div v-if="track.downvote_breakdown && Object.keys(track.downvote_breakdown).length" class="flex max-w-[14rem] flex-wrap justify-center gap-1">
-                    <span v-for="(count, reason) in track.downvote_breakdown" :key="reason" class="rounded bg-red-400/10 px-1.5 py-0.5 text-[10px] font-medium text-red-300">
-                      {{ downvoteReasonLabel(reason) }} ({{ count }})
-                    </span>
+                    <span v-for="(count, reason) in track.downvote_breakdown" :key="reason" class="rounded bg-red-400/10 px-1.5 py-0.5 text-[10px] font-medium text-red-300"> {{ downvoteReasonLabel(reason) }} ({{ count }}) </span>
                   </div>
                 </div>
               </td>

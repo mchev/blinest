@@ -17,7 +17,7 @@ import FinishedRoundModal from './partials/FinishedRoundModal.vue'
 import RoundFinalizingOverlay from './partials/RoundFinalizingOverlay.vue'
 import SendSuggestionModal from './partials/SendSuggestionModal.vue'
 import RoomSeoPanel from './partials/RoomSeoPanel.vue'
-import Adsense from '@/Components/Adsense.vue'
+import PublisherSlot from '@/Components/PublisherSlot.vue'
 import { useAdsDisabled } from '@/composables/useAdsDisabled'
 
 const props = defineProps({
@@ -96,6 +96,8 @@ let roundsChannel = null
 let presenceHeartbeatTimer = null
 /** 'connected' | 'reconnecting' for connection indicator */
 const connectionState = ref('connected')
+/** @type {(() => void) | null} */
+let echoConnectionUnsubscribe = null
 const adsDisabled = useAdsDisabled()
 const roomAdsEnabled = computed(() => joined.value && !round.value?.is_playing && !room.value.is_playing && !adsDisabled.value)
 /** Handler for beforeunload so we can remove it (same reference for add/removeEventListener). */
@@ -285,17 +287,21 @@ onMounted(() => {
 
     joining()
 
-    const conn = window.Echo?.connector?.pusher?.connection
-    if (conn) {
-      conn.bind('state_change', (states) => {
-        if (states.current === 'connecting' || states.current === 'reconnecting') {
+    const connector = window.Echo?.connector
+    if (connector && typeof connector.onConnectionChange === 'function') {
+      let previousStatus = connector.connectionStatus?.() ?? 'connected'
+      echoConnectionUnsubscribe = connector.onConnectionChange((status) => {
+        if (status === 'connecting') {
           connectionState.value = 'reconnecting'
-        } else if (states.current === 'connected') {
+        } else if (status === 'connected') {
           connectionState.value = 'connected'
-          if (states.previous === 'disconnected' || states.previous === 'unavailable' || states.previous === 'failed') {
+          if (previousStatus === 'disconnected' || previousStatus === 'failed') {
             resyncRoomAfterReconnect()
           }
+        } else if (status === 'disconnected' || status === 'failed') {
+          connectionState.value = 'reconnecting'
         }
+        previousStatus = status
       })
     }
   }
@@ -319,6 +325,8 @@ onBeforeUnmount(() => {
 
 onUnmounted(() => {
   desktopChatMediaQuery?.removeEventListener('change', syncDesktopChatVisibility)
+  echoConnectionUnsubscribe?.()
+  echoConnectionUnsubscribe = null
 
   if (roundsChannel) {
     roundsChannel.stopListening('RoundStarted')
@@ -371,7 +379,6 @@ const fetchRoundScores = async (roundId) => {
     console.error('Error fetching round scores:', e)
   }
 }
-
 </script>
 <template>
   <RoomLayout>
@@ -477,7 +484,7 @@ const fetchRoundScores = async (roundId) => {
 
         <RoomSeoPanel v-if="seo" :room="room" :seo="seo" />
 
-        <Adsense v-if="roomAdsEnabled" force-serve wrapper-class="mt-8" />
+        <PublisherSlot v-if="roomAdsEnabled" force-serve wrapper-class="mt-8" />
       </div>
 
       <div v-if="user && displayChat && room.is_chat_active && showDesktopChat" class="chat-panel flex h-[48dvh] max-h-[32rem] min-h-[24rem] w-full flex-shrink-0 md:h-full md:max-h-none md:min-h-0 md:w-1/5">

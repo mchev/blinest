@@ -172,8 +172,7 @@ const focusInput = () => {
 
     <div v-if="user?.is_guest" class="chat-composer flex w-full">
       <div class="chat-guest-banner text-center">
-        <Link :href="route('guest.to-register')" class="font-medium text-brand-accent underline hover:text-brand-accent-hover">{{ __('Register') }}</Link
-        >{{ __(' or ') }}<Link :href="route('guest.to-login')" class="font-medium text-brand-accent underline hover:text-brand-accent-hover">{{ __('Login') }}</Link
+        <Link :href="route('guest.to-register')" class="font-medium text-brand-accent underline hover:text-brand-accent-hover">{{ __('Register') }}</Link>{{ __(' or ') }}<Link :href="route('guest.to-login')" class="font-medium text-brand-accent underline hover:text-brand-accent-hover">{{ __('Login') }}</Link
         >{{ __('to chat with other players') }}
       </div>
     </div>

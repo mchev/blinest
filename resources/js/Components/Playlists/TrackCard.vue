@@ -118,9 +118,7 @@ const downvoteBreakdown = computed(() => {
           <span class="text-xs">{{ track.created_at }}</span>
         </div>
         <div v-if="downvoteBreakdown.length" class="flex max-w-full flex-wrap justify-end gap-1">
-          <span v-for="entry in downvoteBreakdown" :key="entry.reason" class="rounded bg-red-400/10 px-1.5 py-0.5 text-[10px] font-medium text-red-300" :title="entry.label">
-            {{ entry.label }} ({{ entry.count }})
-          </span>
+          <span v-for="entry in downvoteBreakdown" :key="entry.reason" class="rounded bg-red-400/10 px-1.5 py-0.5 text-[10px] font-medium text-red-300" :title="entry.label"> {{ entry.label }} ({{ entry.count }}) </span>
         </div>
       </div>
     </div>

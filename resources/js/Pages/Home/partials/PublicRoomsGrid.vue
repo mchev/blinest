@@ -212,11 +212,7 @@ const catalogItemsList = computed(() => {
 
 const catalogQuery = () => ({
   tab: props.catalog,
-  ...(props.catalogCategoryIds?.length
-    ? { category_ids: props.catalogCategoryIds }
-    : props.catalogCategoryId
-      ? { category_id: props.catalogCategoryId }
-      : {}),
+  ...(props.catalogCategoryIds?.length ? { category_ids: props.catalogCategoryIds } : props.catalogCategoryId ? { category_id: props.catalogCategoryId } : {}),
 })
 
 const { loading: loadingMore, hasMore, showLoadMoreButton, loadMore, loadMoreTrigger, syncAutoLoad } = useCatalogLoadMore(() => props.catalogItems, catalogQuery)

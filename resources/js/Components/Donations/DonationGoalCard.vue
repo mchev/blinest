@@ -80,17 +80,8 @@ watch(
       <div class="space-y-1.5">
         <div class="relative h-1.5 overflow-hidden rounded-full bg-white/10" role="progressbar" :aria-valuenow="goal.percent" aria-valuemin="0" aria-valuemax="100" :aria-label="progressAriaLabel">
           <div class="absolute inset-y-0 left-0 flex overflow-hidden rounded-full transition-all duration-500 ease-out" :style="{ width: `${progressFillPercent}%` }">
-            <div
-              v-if="progressSegments.carryover_percent > 0"
-              class="h-full bg-amber-400/90"
-              :style="{ width: progressFillPercent > 0 ? `${(progressSegments.carryover_percent / progressFillPercent) * 100}%` : '0%' }"
-              :title="translate('Donation carryover included', { amount: formatEuros(goal.carryover_cents) })"
-            />
-            <div
-              v-if="progressSegments.raised_percent > 0"
-              class="h-full bg-emerald-500"
-              :style="{ width: progressFillPercent > 0 ? `${(progressSegments.raised_percent / progressFillPercent) * 100}%` : '0%' }"
-            />
+            <div v-if="progressSegments.carryover_percent > 0" class="h-full bg-amber-400/90" :style="{ width: progressFillPercent > 0 ? `${(progressSegments.carryover_percent / progressFillPercent) * 100}%` : '0%' }" :title="translate('Donation carryover included', { amount: formatEuros(goal.carryover_cents) })" />
+            <div v-if="progressSegments.raised_percent > 0" class="h-full bg-emerald-500" :style="{ width: progressFillPercent > 0 ? `${(progressSegments.raised_percent / progressFillPercent) * 100}%` : '0%' }" />
           </div>
         </div>
 

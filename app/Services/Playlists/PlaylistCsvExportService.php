@@ -10,6 +10,21 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class PlaylistCsvExportService
 {
+    private const string CSV_DELIMITER = ';';
+
+    private const string CSV_ENCLOSURE = '"';
+
+    private const string CSV_ESCAPE = '\\';
+
+    /**
+     * @param  resource  $handle
+     * @param  list<int|string|null>  $row
+     */
+    private function writeCsvRow($handle, array $row): void
+    {
+        fputcsv($handle, $row, self::CSV_DELIMITER, self::CSV_ENCLOSURE, self::CSV_ESCAPE);
+    }
+
     /**
      * @return list<string>
      */
@@ -48,9 +63,9 @@ class PlaylistCsvExportService
         $row[] = $track->provider;
         $row[] = $track->provider_url;
         $row[] = $track->dificulty;
-        $row[] = $track->totalUpvotes;
-        $row[] = $track->totalDownvotes;
-        $row[] = $track->created_at->format('d/m/y H:i');
+        $row[] = $track->total_upvotes;
+        $row[] = abs((int) $track->total_downvotes);
+        $row[] = $track->created_at?->format('d/m/y H:i') ?? '';
 
         return $row;
     }
@@ -70,7 +85,7 @@ class PlaylistCsvExportService
 
             $answerTypes = AnswerType::query()->orderBy('id')->get();
 
-            fputcsv($handle, $this->headings($answerTypes), ';');
+            $this->writeCsvRow($handle, $this->headings($answerTypes));
 
             $playlist->tracks()
                 ->with(['answers'])
@@ -79,7 +94,7 @@ class PlaylistCsvExportService
                 ->orderBy('id')
                 ->chunkById(200, function ($tracks) use ($handle, $answerTypes): void {
                     foreach ($tracks as $track) {
-                        fputcsv($handle, $this->mapTrack($track, $answerTypes), ';');
+                        $this->writeCsvRow($handle, $this->mapTrack($track, $answerTypes));
                     }
                 });
 

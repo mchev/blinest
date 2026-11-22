@@ -1,7 +1,7 @@
 <script setup>
 import AppLayout from '@/Layouts/AppLayout.vue'
 import Card from '@/Components/Card.vue'
-import Adsense from '@/Components/Adsense.vue'
+import PublisherSlot from '@/Components/PublisherSlot.vue'
 
 defineProps({
   page: Object,
@@ -16,7 +16,7 @@ defineProps({
           <small class="text-xs text-neutral-500">{{ __('Last revision') }} : {{ page.date }}</small>
         </div>
       </template>
-      <Adsense wrapper-class="mb-6" />
+      <PublisherSlot wrapper-class="mb-6" />
       <section class="prose prose-invert" v-html="page.content" />
     </Card>
   </AppLayout>
