@@ -244,6 +244,7 @@ require __DIR__.'/auth.php';
 require __DIR__.'/guests.php';
 require __DIR__.'/rooms.php';
 require __DIR__.'/minigames.php';
+require __DIR__.'/challenges.php';
 require __DIR__.'/admin.php';
 
 Route::middleware(['auth', 'verified', 'auth.moderator'])->prefix('moderation')->name('moderation.')->withHead(robots: 'noindex, nofollow')->group(function () {

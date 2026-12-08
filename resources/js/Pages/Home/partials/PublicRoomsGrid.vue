@@ -313,6 +313,44 @@ watch(
   },
 )
 
+const focusedTabId = ref(null)
+
+const tabFocusTarget = computed(() => focusedTabId.value ?? displayCatalog.value)
+
+/**
+ * Arrow keys move focus between tabs (roving tabindex); Enter or Space
+ * selects, since selecting a tab loads a new catalog from the server.
+ */
+const onTabKeydown = (event) => {
+  const ids = tabs.value.map((tab) => tab.id)
+  const currentIndex = ids.indexOf(tabFocusTarget.value)
+  const targetIndex = {
+    ArrowRight: (currentIndex + 1) % ids.length,
+    ArrowLeft: (currentIndex - 1 + ids.length) % ids.length,
+    Home: 0,
+    End: ids.length - 1,
+  }[event.key]
+
+  if (targetIndex === undefined) {
+    return
+  }
+
+  event.preventDefault()
+  focusedTabId.value = ids[targetIndex]
+  document.getElementById(tabId(ids[targetIndex]))?.focus()
+}
+
+const onTablistFocusout = (event) => {
+  if (!event.currentTarget.contains(event.relatedTarget)) {
+    focusedTabId.value = null
+  }
+}
+
+const onTabClick = (tab) => {
+  focusedTabId.value = null
+  switchTab(tab)
+}
+
 const panelId = (tab) => `home-catalog-panel-${tab}`
 const tabId = (tab) => `home-catalog-tab-${tab}`
 </script>
@@ -330,8 +368,8 @@ const tabId = (tab) => `home-catalog-tab-${tab}`
       </div>
 
       <div class="home-rooms-toolbar">
-        <div class="home-rooms-switch home-rooms-toolbar__tabs" role="tablist" :aria-label="t('Home catalog')">
-          <button v-for="tab in tabs" :id="tabId(tab.id)" :key="tab.id" type="button" role="tab" class="home-rooms-switch__tab" :class="{ 'home-rooms-switch__tab--active': displayCatalog === tab.id, 'home-rooms-switch__tab--icon-only': tab.iconOnly }" :aria-selected="displayCatalog === tab.id" :aria-controls="panelId(tab.id)" :aria-label="tab.iconOnly ? tab.label : undefined" :tabindex="displayCatalog === tab.id ? 0 : -1" @click="switchTab(tab.id)">
+        <div class="home-rooms-switch home-rooms-toolbar__tabs" role="tablist" :aria-label="t('Home catalog')" @keydown="onTabKeydown" @focusout="onTablistFocusout">
+          <button v-for="tab in tabs" :id="tabId(tab.id)" :key="tab.id" type="button" role="tab" class="home-rooms-switch__tab" :class="{ 'home-rooms-switch__tab--active': displayCatalog === tab.id, 'home-rooms-switch__tab--icon-only': tab.iconOnly }" :aria-selected="displayCatalog === tab.id" :aria-controls="panelId(tab.id)" :aria-label="tab.iconOnly ? tab.label : undefined" :tabindex="tabFocusTarget === tab.id ? 0 : -1" @click="onTabClick(tab.id)">
             <span class="home-rooms-switch__tab-inner">
               <LucideIcon v-if="tab.icon === 'heart'" name="heart" class="home-rooms-switch__tab-icon" />
               <span v-if="!tab.iconOnly">{{ tab.label }}</span>

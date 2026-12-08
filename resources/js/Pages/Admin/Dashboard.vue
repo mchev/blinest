@@ -12,7 +12,35 @@ const props = defineProps({
     type: String,
     required: true,
   },
+  holidayMode: {
+    type: String,
+    required: true,
+  },
+  holidayModeActive: {
+    type: Boolean,
+    required: true,
+  },
 })
+
+const holidayModeOptions = [
+  { value: 'auto', label: 'Automatique', description: 'Du 1er décembre au 6 janvier' },
+  { value: 'on', label: 'Activé', description: 'Toute l’année, jusqu’à désactivation' },
+  { value: 'off', label: 'Désactivé', description: 'Aucune décoration' },
+]
+
+const isSavingHolidayMode = ref(false)
+
+const updateHolidayMode = (mode) => {
+  isSavingHolidayMode.value = true
+  router.put(
+    route('admin.holiday-mode.update'),
+    { mode },
+    {
+      preserveScroll: true,
+      onFinish: () => (isSavingHolidayMode.value = false),
+    },
+  )
+}
 
 // Add loading state refs
 const isLoadingClearRounds = ref(false)
@@ -84,6 +112,31 @@ const regenerateTop10 = () => {
 <template>
   <AdminLayout>
     <section class="space-y-8">
+      <h2 class="text-2xl font-bold">Apparence</h2>
+
+      <div class="grid grid-cols-3 gap-8 border-b border-gray-200 pb-8">
+        <div class="prose col-span-1 dark:prose-invert">
+          <h3>Mode fêtes de fin d'année</h3>
+          <p>Ajoute de petits tas de neige sur le « B » du logo et sur l'avatar du menu utilisateur, et une neige légère sur la page d'accueil. Les joueurs peuvent couper la neige depuis la barre latérale, et elle n'apparaît pas pour ceux qui ont demandé à réduire les animations.</p>
+        </div>
+        <div class="col-span-2">
+          <fieldset class="space-y-3" :disabled="isSavingHolidayMode">
+            <legend class="sr-only">Mode fêtes de fin d'année</legend>
+            <label v-for="option in holidayModeOptions" :key="option.value" class="flex cursor-pointer items-start gap-3 rounded border border-gray-200 p-3 dark:border-gray-700" :class="{ 'border-brand-primary ring-1 ring-brand-primary dark:border-brand-primary': holidayMode === option.value }">
+              <input type="radio" name="holiday_mode" class="mt-1" :value="option.value" :checked="holidayMode === option.value" @change="updateHolidayMode(option.value)" />
+              <span>
+                <span class="block font-semibold">{{ option.label }}</span>
+                <span class="block text-sm text-gray-500 dark:text-gray-400">{{ option.description }}</span>
+              </span>
+            </label>
+          </fieldset>
+          <p class="mt-4 text-sm">
+            État actuel :
+            <strong>{{ holidayModeActive ? 'décorations affichées' : 'décorations masquées' }}</strong>
+          </p>
+        </div>
+      </div>
+
       <h2 class="text-2xl font-bold">Maintenance</h2>
 
       <div class="grid grid-cols-3 gap-8 border-b border-gray-200 pb-8">
@@ -100,12 +153,12 @@ const regenerateTop10 = () => {
 
       <div class="grid grid-cols-3 gap-8 border-b border-gray-200 pb-8">
         <div class="prose col-span-1 dark:prose-invert">
-          <h3>Forcer la mise à zéro de toutes les rooms</h3>
-          <p>La mise à zéro des rooms et rounds mets le site en maintenance puis nettoie les files d'attente et termine les rounds en cours. Un fois terminé, le site sort de la maintenance.</p>
+          <h3>Forcer la mise à zéro de tous les salons</h3>
+          <p>La mise à zéro des salons et rounds mets le site en maintenance puis nettoie les files d'attente et termine les rounds en cours. Un fois terminé, le site sort de la maintenance.</p>
         </div>
         <div class="col-span-2">
           <button class="btn btn-primary" @click="forceClearRounds" :disabled="isLoadingClearRounds">
-            {{ isLoadingClearRounds ? 'Chargement...' : 'Forcer la mise à zéro de toutes les rooms' }}
+            {{ isLoadingClearRounds ? 'Chargement...' : 'Forcer la mise à zéro de tous les salons' }}
           </button>
           <div v-if="clearRoundsOutput" class="mt-4 rounded bg-gray-100 p-4 dark:bg-gray-800">
             <code class="whitespace-pre-wrap">{{ clearRoundsOutput }}</code>

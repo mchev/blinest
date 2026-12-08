@@ -726,6 +726,28 @@ class HomeCatalogService
     }
 
     /**
+     * Official categories with their official rooms, for the crawler landing of the home page.
+     *
+     * @return list<array{name: string, slug: string, rooms: list<array{name: string, slug: string}>}>
+     */
+    public function officialRoomsByCategory(): array
+    {
+        return collect($this->publicCategories())
+            ->filter(fn (array $category): bool => filled($category['slug']))
+            ->map(fn (array $category): array => [
+                'name' => $category['name'],
+                'slug' => $category['slug'],
+                'rooms' => collect($this->officialRoomsForCategory($category['id']))
+                    ->map(fn (array $room): array => ['name' => $room['name'], 'slug' => $room['slug']])
+                    ->values()
+                    ->all(),
+            ])
+            ->filter(fn (array $category): bool => $category['rooms'] !== [])
+            ->values()
+            ->all();
+    }
+
+    /**
      * @return list<array<string, mixed>>
      */
     public function officialRoomsForCategory(int $categoryId): array

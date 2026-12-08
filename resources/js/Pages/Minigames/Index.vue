@@ -2,6 +2,7 @@
 import { Link } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
 import Icon from '@/Components/Icon.vue'
+import LucideIcon from '@/Components/Icons/LucideIcon.vue'
 
 defineProps({
   games: {
@@ -29,6 +30,17 @@ defineProps({
           </p>
         </div>
       </header>
+
+      <Link :href="route('challenges.index')" class="sidebar-challenge group mb-6 !min-h-[80px] !px-5">
+        <span class="sidebar-challenge__icon motion-safe:group-hover:scale-110" aria-hidden="true">
+          <LucideIcon name="swords" icon-class="h-5 w-5" />
+        </span>
+        <span class="min-w-0 flex-1">
+          <span class="block font-semibold text-white">{{ __('New: daily challenge & duels') }}</span>
+          <span class="block text-sm text-white/65">{{ __('Today\'s clash, plus 1 vs 1 duels to share with your people.') }}</span>
+        </span>
+        <LucideIcon name="arrow-right" icon-class="h-5 w-5 shrink-0 text-white/60" />
+      </Link>
 
       <ul class="flex flex-col gap-5">
         <li v-for="game in games" :key="game.type">

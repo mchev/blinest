@@ -30,7 +30,6 @@ defineProps({
     <div v-else class="game-card flex h-full flex-col overflow-hidden">
       <div class="relative aspect-[16/9] overflow-hidden bg-gradient-to-br from-brand-midnight to-brand-deep">
         <span class="game-card__poster-grid absolute inset-0 opacity-30" aria-hidden="true" />
-        <span class="game-card__scanlines" aria-hidden="true" />
         <div class="home-catalog-skeleton__shimmer absolute left-2.5 top-2.5 h-5 w-14 rounded" />
         <div class="home-catalog-skeleton__shimmer absolute right-2.5 top-2.5 h-7 w-7 rounded" />
         <div class="absolute inset-x-0 bottom-0 h-1 bg-white/5">

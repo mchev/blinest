@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Seo\HomeHead;
+use App\Seo\SeoLandingHtml;
+use App\Services\Challenges\ChallengeTeaser;
 use App\Services\Donations\DonationGoalService;
 use App\Services\HomeCatalogService;
 use Illuminate\Http\Request;
@@ -15,6 +17,8 @@ class HomeController extends Controller
         private HomeHead $homeHead,
         private HomeCatalogService $homeCatalog,
         private DonationGoalService $donationGoal,
+        private SeoLandingHtml $seoLandingHtml,
+        private ChallengeTeaser $challengeTeaser,
     ) {}
 
     public function index(Request $request)
@@ -30,6 +34,10 @@ class HomeController extends Controller
 
         $this->homeHead->apply();
 
+        $this->seoLandingHtml->shareHome([
+            'categories' => $this->homeCatalog->officialRoomsByCategory(),
+        ]);
+
         return Inertia::render('Home/Index', [
             'filters' => fn () => $request->all('search'),
             'catalog' => fn () => $this->homeCatalog->resolveTab($request),
@@ -40,6 +48,7 @@ class HomeController extends Controller
                 Cache::get('weekly-top-10-users', []) ?? [],
             ),
             'featured_rooms' => fn () => $this->homeCatalog->featuredRooms(),
+            'challenge_teaser' => Inertia::defer(fn () => $this->challengeTeaser->for($request->user())),
             'public_categories' => fn () => $this->homeCatalog->publicCategories(),
             'community_categories' => fn () => $this->homeCatalog->communityCategories(),
             'catalog_tab_player_counts' => fn () => $this->homeCatalog->catalogTabPlayerCounts(),

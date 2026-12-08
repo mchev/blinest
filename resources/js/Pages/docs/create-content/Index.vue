@@ -10,19 +10,19 @@ const currentDate = new Date().toLocaleDateString('fr-FR', { year: 'numeric', mo
     <div class="mx-auto max-w-5xl space-y-8 px-4 py-8">
       <!-- Header -->
       <div class="space-y-4 text-center">
-        <h1 class="text-4xl font-bold text-white">Créer des rooms et playlists</h1>
+        <h1 class="text-4xl font-bold text-white">Créer des salons et playlists</h1>
         <p class="text-lg text-neutral-400">Guide complet pour créer et configurer vos contenus sur Blinest</p>
         <p class="text-sm text-neutral-500">Dernière mise à jour : {{ currentDate }}</p>
       </div>
 
       <!-- Introduction -->
       <div class="rounded-2xl border border-slate-700 bg-gradient-to-br from-slate-800 to-slate-900 p-6">
-        <h2 class="mb-4 text-2xl font-bold text-white">Comprendre la différence entre rooms et playlists</h2>
+        <h2 class="mb-4 text-2xl font-bold text-white">Comprendre la différence entre salons et playlists</h2>
         <div class="space-y-4 text-neutral-300">
-          <p><strong>Une playlist est une collection de tracks (morceaux de musique)</strong> organisés par thème, genre ou catégorie. Les playlists sont réutilisables et peuvent être attachées à plusieurs rooms.</p>
-          <p><strong>Une room est un espace de jeu</strong> qui utilise une ou plusieurs playlists pour organiser des parties de blind test. La room définit les règles de jeu (durée des tracks, nombre de tracks par round, etc.).</p>
+          <p><strong>Une playlist est une collection de tracks (morceaux de musique)</strong> organisés par thème, genre ou catégorie. Les playlists sont réutilisables et peuvent être attachées à plusieurs salons.</p>
+          <p><strong>Un salon est un espace de jeu</strong> qui utilise une ou plusieurs playlists pour organiser des parties de blind test. Le salon définit les règles de jeu (durée des tracks, nombre de tracks par round, etc.).</p>
           <div class="mt-4 rounded-lg bg-slate-800/50 p-4">
-            <p class="text-sm text-neutral-300"><strong class="text-white">Relation :</strong> Une room peut utiliser plusieurs playlists, et une playlist peut être utilisée par plusieurs rooms. Les tracks appartiennent à une playlist unique, mais cette playlist peut être partagée entre plusieurs rooms.</p>
+            <p class="text-sm text-neutral-300"><strong class="text-white">Relation :</strong> Un salon peut utiliser plusieurs playlists, et une playlist peut être utilisée par plusieurs salons. Les tracks appartiennent à une playlist unique, mais cette playlist peut être partagée entre plusieurs salons.</p>
           </div>
         </div>
       </div>
@@ -109,13 +109,13 @@ const currentDate = new Date().toLocaleDateString('fr-FR', { year: 'numeric', mo
 
       <!-- Rooms Section -->
       <div class="rounded-2xl border border-purple-700/50 bg-gradient-to-br from-purple-900/20 to-purple-800/20 p-6">
-        <h2 class="mb-6 text-3xl font-bold text-purple-400">Créer une room</h2>
+        <h2 class="mb-6 text-3xl font-bold text-purple-400">Créer un salon</h2>
 
         <div class="space-y-6">
           <!-- Step 1: Create Room -->
           <div class="rounded-lg bg-slate-800/50 p-5">
-            <h3 class="mb-3 text-xl font-bold text-white">Étape 1 : Créer la room</h3>
-            <p class="mb-4 text-neutral-300">Pour créer une room, vous devez fournir :</p>
+            <h3 class="mb-3 text-xl font-bold text-white">Étape 1 : Créer le salon</h3>
+            <p class="mb-4 text-neutral-300">Pour créer un salon, vous devez fournir :</p>
             <ul class="space-y-2 text-neutral-300">
               <li class="flex items-start gap-2">
                 <span class="mt-1 text-purple-400">•</span>
@@ -123,20 +123,20 @@ const currentDate = new Date().toLocaleDateString('fr-FR', { year: 'numeric', mo
               </li>
               <li class="flex items-start gap-2">
                 <span class="mt-1 text-purple-400">•</span>
-                <span><strong>Catégorie</strong> : Obligatoire, détermine dans quelle section la room apparaît (Années 2000, Disney, Chanson française, etc.)</span>
+                <span><strong>Catégorie</strong> : Obligatoire, détermine dans quelle section le salon apparaît (Années 2000, Disney, Chanson française, etc.)</span>
               </li>
               <li class="flex items-start gap-2">
                 <span class="mt-1 text-purple-400">•</span>
-                <span><strong>Description</strong> : Optionnelle, permet de décrire le thème ou les règles spéciales de la room</span>
+                <span><strong>Description</strong> : Optionnelle, permet de décrire le thème ou les règles spéciales du salon</span>
               </li>
             </ul>
-            <p class="mt-4 text-sm text-neutral-300"><strong>Note :</strong> Vous êtes automatiquement ajouté comme modérateur de votre room. Vous pouvez ajouter d'autres modérateurs pour gérer la room ensemble.</p>
+            <p class="mt-4 text-sm text-neutral-300"><strong>Note :</strong> Vous êtes automatiquement ajouté comme modérateur de votre salon. Vous pouvez ajouter d'autres modérateurs pour gérer le salon ensemble.</p>
           </div>
 
           <!-- Step 2: Attach Playlists -->
           <div class="rounded-lg bg-slate-800/50 p-5">
-            <h3 class="mb-3 text-xl font-bold text-white">Étape 2 : Attacher des playlists à la room</h3>
-            <p class="mb-4 text-neutral-300">Une room peut utiliser plusieurs playlists. Les tracks de toutes les playlists attachées seront disponibles pour les parties.</p>
+            <h3 class="mb-3 text-xl font-bold text-white">Étape 2 : Attacher des playlists au salon</h3>
+            <p class="mb-4 text-neutral-300">Un salon peut utiliser plusieurs playlists. Les tracks de toutes les playlists attachées seront disponibles pour les parties.</p>
             <ul class="space-y-2 text-neutral-300">
               <li class="flex items-start gap-2">
                 <span class="mt-1 text-purple-400">•</span>
@@ -152,14 +152,14 @@ const currentDate = new Date().toLocaleDateString('fr-FR', { year: 'numeric', mo
               </li>
             </ul>
             <div class="mt-4 rounded-lg bg-purple-900/30 p-4">
-              <p class="text-sm text-neutral-300"><strong class="text-purple-400">Important :</strong> Une room sans playlist attachée ne peut pas démarrer de partie car il n'y a pas de tracks disponibles.</p>
+              <p class="text-sm text-neutral-300"><strong class="text-purple-400">Important :</strong> Un salon sans playlist attachée ne peut pas démarrer de partie car il n'y a pas de tracks disponibles.</p>
             </div>
           </div>
 
           <!-- Step 3: Configure Options -->
           <div class="rounded-lg bg-slate-800/50 p-5">
             <h3 class="mb-3 text-xl font-bold text-white">Étape 3 : Configurer les options de jeu</h3>
-            <p class="mb-4 text-neutral-300">Les options de jeu déterminent comment se déroulent les parties dans votre room :</p>
+            <p class="mb-4 text-neutral-300">Les options de jeu déterminent comment se déroulent les parties dans votre salon :</p>
 
             <div class="space-y-4">
               <!-- Tracks by round -->
@@ -210,7 +210,7 @@ const currentDate = new Date().toLocaleDateString('fr-FR', { year: 'numeric', mo
               <div class="border-l-4 border-purple-500 pl-4">
                 <h4 class="mb-2 font-bold text-white">Options booléennes</h4>
                 <ul class="space-y-2 text-sm text-neutral-300">
-                  <li><strong>Publique</strong> : Si activée, la room est accessible à tous. Si désactivée, la room est privée et nécessite un mot de passe.</li>
+                  <li><strong>Publique</strong> : Si activée, le salon est accessible à tous. Si désactivée, le salon est privé et nécessite un mot de passe.</li>
                   <li><strong>Autostart</strong> : Si activée, les rounds démarrent automatiquement après la pause entre rounds. Si désactivée, un modérateur doit démarrer manuellement chaque round.</li>
                   <li><strong>Aléatoire</strong> : Si activée, les tracks sont joués dans un ordre aléatoire. Si désactivée, les tracks sont joués dans l'ordre de la playlist.</li>
                   <li><strong>Chat actif</strong> : Si activée, les joueurs peuvent utiliser le chat pendant les parties. Si désactivée, le chat est désactivé.</li>
@@ -242,14 +242,14 @@ const currentDate = new Date().toLocaleDateString('fr-FR', { year: 'numeric', mo
           <div class="flex items-start gap-3">
             <span class="text-xl font-bold text-green-400">3.</span>
             <div>
-              <p class="font-semibold text-white">Créer une room</p>
-              <p class="text-sm">Définissez le nom, la catégorie et la description de votre room.</p>
+              <p class="font-semibold text-white">Créer un salon</p>
+              <p class="text-sm">Définissez le nom, la catégorie et la description de votre salon.</p>
             </div>
           </div>
           <div class="flex items-start gap-3">
             <span class="text-xl font-bold text-green-400">4.</span>
             <div>
-              <p class="font-semibold text-white">Attacher des playlists à la room</p>
+              <p class="font-semibold text-white">Attacher des playlists au salon</p>
               <p class="text-sm">Sélectionnez une ou plusieurs playlists qui seront utilisées pour les parties.</p>
             </div>
           </div>
@@ -269,7 +269,7 @@ const currentDate = new Date().toLocaleDateString('fr-FR', { year: 'numeric', mo
         <ul class="space-y-3 text-neutral-300">
           <li class="flex items-start gap-3">
             <span class="font-bold text-indigo-400">•</span>
-            <span><strong>Les playlists sont réutilisables</strong> : Une même playlist peut être utilisée par plusieurs rooms différentes.</span>
+            <span><strong>Les playlists sont réutilisables</strong> : Une même playlist peut être utilisée par plusieurs salons différents.</span>
           </li>
           <li class="flex items-start gap-3">
             <span class="font-bold text-indigo-400">•</span>
@@ -285,7 +285,7 @@ const currentDate = new Date().toLocaleDateString('fr-FR', { year: 'numeric', mo
           </li>
           <li class="flex items-start gap-3">
             <span class="font-bold text-indigo-400">•</span>
-            <span><strong>Les modérateurs peuvent gérer</strong> : Vous pouvez ajouter des modérateurs pour gérer vos playlists et rooms ensemble.</span>
+            <span><strong>Les modérateurs peuvent gérer</strong> : Vous pouvez ajouter des modérateurs pour gérer vos playlists et salons ensemble.</span>
           </li>
         </ul>
       </div>

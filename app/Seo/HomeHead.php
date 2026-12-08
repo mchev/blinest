@@ -10,9 +10,10 @@ class HomeHead
     {
         $localeUrl = app(LocaleUrl::class);
 
-        Head::title(__('Free multiplayer music quizzes'))
+        Head::title(__('Home meta title'))
             ->description(__('Home meta description'))
             ->canonical($localeUrl->canonical('/'))
+            ->og(url: $localeUrl->canonical('/'))
             ->alternates($localeUrl->alternates('/'))
             ->meta('keywords', __('Home meta keywords'))
             ->schema($this->websiteSchema());

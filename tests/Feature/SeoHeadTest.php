@@ -66,8 +66,8 @@ class SeoHeadTest extends TestCase
         $response = $this->withSession(['locale' => 'fr'])->get(route('home'));
 
         $response->assertOk();
-        $response->assertSee('Quiz musicaux multijoueurs gratuits | Blinest', false);
-        $response->assertDontSee('Free multiplayer music quizzes | Blinest', false);
+        $response->assertSee('Blind test et quiz musical multijoueur gratuit | Blinest', false);
+        $response->assertDontSee('Free multiplayer blind test &amp; music quiz | Blinest', false);
     }
 
     public function test_homepage_title_is_english_with_url_prefix(): void
@@ -75,7 +75,7 @@ class SeoHeadTest extends TestCase
         $response = $this->get('/en');
 
         $response->assertOk();
-        $response->assertSee('Free multiplayer music quizzes | Blinest', false);
+        $response->assertSee('Free multiplayer blind test &amp; music quiz | Blinest', false);
     }
 
     public function test_homepage_search_is_hidden_from_robots(): void
@@ -245,7 +245,7 @@ class SeoHeadTest extends TestCase
         ])->get(route('home'));
 
         $response->assertOk();
-        $response->assertSee('Quiz musicaux multijoueurs gratuits | Blinest', false);
+        $response->assertSee('Blind test et quiz musical multijoueur gratuit | Blinest', false);
         $response->assertHeader('Content-Language', 'fr');
     }
 

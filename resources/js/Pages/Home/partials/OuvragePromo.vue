@@ -1,7 +1,7 @@
 <template>
   <a href="https://ouvrage.art/" target="_blank" rel="external nofollow" data-umami-event="Ouvrage banner click" class="group relative block overflow-hidden rounded-xl border border-white/10 bg-gradient-to-br from-brand-deep to-brand-midnight p-4 transition hover:border-white/20">
     <div class="mb-3 flex items-start gap-3">
-      <img src="/images/ouvrage-mark.png" alt="Ouvrage" class="h-11 w-11 shrink-0 rounded-lg object-contain ring-1 ring-white/15" width="44" height="44" loading="lazy" />
+      <img src="/images/ouvrage-mark.svg" alt="Ouvrage" class="h-11 w-11 shrink-0 rounded-xl object-contain ring-1 ring-white/15" width="44" height="44" loading="lazy" />
       <div>
         <p class="text-base font-bold uppercase tracking-wide text-brand-accent">Ouvrage</p>
         <span class="retro-badge mt-1.5">{{ __('Free') }}</span>

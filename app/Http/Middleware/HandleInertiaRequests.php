@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Enums\HolidayMode;
 use App\Models\User;
 use App\Services\Chat\ChatReactionService;
 use App\Services\Donations\DonationGoalService;
@@ -130,7 +131,7 @@ class HandleInertiaRequests extends Middleware
             'language' => function () {
                 $locale = app()->getLocale();
 
-                return Cache::remember("inertia_translations_v81_{$locale}", 3600, function () use ($locale) {
+                return Cache::remember("inertia_translations_v91_{$locale}", 3600, function () use ($locale) {
                     return translations(
                         base_path('lang/'.$locale.'.json')
                     );
@@ -142,6 +143,7 @@ class HandleInertiaRequests extends Middleware
             ),
             'chat_reactions' => fn () => $chatReactions->emojiCatalog(),
             'discord_invite_url' => fn () => config('blinest.discord_invite_url'),
+            'holiday_season' => fn () => HolidayMode::current()->isActiveOn(now()),
         ]);
     }
 }

@@ -106,7 +106,7 @@ const __ = (key, replace = {}) => {
         <p class="mb-4 text-neutral-300">Le placement permet au système de déterminer rapidement votre niveau réel. Après 10 rounds, votre ELO devrait être proche de votre niveau réel.</p>
 
         <div class="rounded border-l-4 border-amber-500 bg-amber-900/20 p-4">
-          <p class="font-semibold text-white"><strong>Important :</strong> Seuls les rounds dans des <strong>rooms publiques avec au moins 3 joueurs</strong> comptent pour le placement et l'ELO.</p>
+          <p class="font-semibold text-white"><strong>Important :</strong> Seuls les rounds dans des <strong>salons publics avec au moins 3 joueurs</strong> comptent pour le placement et l'ELO.</p>
         </div>
       </section>
 
@@ -219,7 +219,7 @@ const __ = (key, replace = {}) => {
         <ul class="mb-4 space-y-2 text-neutral-300">
           <li class="flex items-start gap-2">
             <span class="mt-1 text-green-400">✅</span>
-            <span><strong>La room est publique</strong> (les rooms privées ne comptent pas)</span>
+            <span><strong>Le salon est public</strong> (les salons privés ne comptent pas)</span>
           </li>
           <li class="flex items-start gap-2">
             <span class="mt-1 text-green-400">✅</span>
@@ -239,7 +239,7 @@ const __ = (key, replace = {}) => {
         <ul class="mb-4 space-y-2 text-neutral-300">
           <li class="flex items-start gap-2">
             <span class="mt-1 text-red-400">❌</span>
-            <span>La room est privée</span>
+            <span>Le salon est privé</span>
           </li>
           <li class="flex items-start gap-2">
             <span class="mt-1 text-red-400">❌</span>
@@ -341,7 +341,7 @@ const __ = (key, replace = {}) => {
         <p class="mb-4 text-neutral-300">Le nombre total de bonnes réponses que vous avez données dans le round.</p>
 
         <div class="rounded border-l-4 border-blue-500 bg-blue-900/20 p-4">
-          <p class="font-semibold text-white"><strong>Ces métriques sont toujours enregistrées</strong>, même si l'ELO n'est pas compté (rooms privées, moins de 3 joueurs).</p>
+          <p class="font-semibold text-white"><strong>Ces métriques sont toujours enregistrées</strong>, même si l'ELO n'est pas compté (salons privés, moins de 3 joueurs).</p>
         </div>
       </section>
 
@@ -350,12 +350,12 @@ const __ = (key, replace = {}) => {
         <h2 class="mb-4 text-2xl font-bold">10. Win Streak</h2>
 
         <h3 class="mb-3 mt-6 text-xl font-semibold">Qu'est-ce que le Win Streak ?</h3>
-        <p class="mb-4 text-neutral-300">Le Win Streak (série de victoires) compte le nombre de <strong>victoires consécutives</strong> (finir 1er) dans une même room.</p>
+        <p class="mb-4 text-neutral-300">Le Win Streak (série de victoires) compte le nombre de <strong>victoires consécutives</strong> (finir 1er) dans un même salon.</p>
 
         <h3 class="mb-3 mt-6 text-xl font-semibold">Comment ça fonctionne ?</h3>
         <ul class="mb-4 list-inside list-disc space-y-2 text-neutral-300">
           <li>Si vous finissez <strong>1er</strong> dans un round, votre Win Streak est calculé</li>
-          <li>Le système vérifie vos résultats dans les rounds précédents de la même room</li>
+          <li>Le système vérifie vos résultats dans les rounds précédents du même salon</li>
           <li>Il compte combien de fois vous avez fini 1er consécutivement</li>
           <li>Dès que vous ne finissez pas 1er, le streak est réinitialisé à 0</li>
         </ul>
@@ -369,7 +369,7 @@ const __ = (key, replace = {}) => {
         </ul>
 
         <div class="rounded border-l-4 border-amber-500 bg-amber-900/20 p-4">
-          <p class="font-semibold text-white"><strong>Note :</strong> Le Win Streak est calculé <strong>par room</strong>. Si vous changez de room, le streak recommence.</p>
+          <p class="font-semibold text-white"><strong>Note :</strong> Le Win Streak est calculé <strong>par salon</strong>. Si vous changez de salon, le streak recommence.</p>
         </div>
       </section>
 
@@ -411,7 +411,7 @@ const __ = (key, replace = {}) => {
             <h3 class="mb-3 text-lg font-semibold text-blue-400">Pourquoi mon ELO ne change pas après un round ?</h3>
             <p class="mb-2 text-neutral-300">Votre ELO ne change que si :</p>
             <ul class="list-inside list-disc space-y-1 text-neutral-300">
-              <li>La room est <strong>publique</strong></li>
+              <li>Le salon est <strong>public</strong></li>
               <li>Il y a <strong>au moins 3 joueurs</strong></li>
               <li>Le round est <strong>terminé</strong></li>
               <li>Vous avez joué <strong>au moins 80% des tracks</strong> du round</li>
@@ -452,12 +452,12 @@ const __ = (key, replace = {}) => {
           </div>
 
           <div class="rounded-lg bg-slate-800/50 p-5">
-            <h3 class="mb-3 text-lg font-semibold text-blue-400">Que se passe-t-il si je joue dans une room privée ?</h3>
+            <h3 class="mb-3 text-lg font-semibold text-blue-400">Que se passe-t-il si je joue dans un salon privé ?</h3>
             <p class="mb-2 text-neutral-300">Votre ELO <strong>ne change pas</strong>, mais :</p>
             <ul class="list-inside list-disc space-y-1 text-neutral-300">
               <li>Votre score total est enregistré</li>
               <li>Vos métriques de performance sont enregistrées</li>
-              <li>Vous pouvez voir votre classement dans cette room</li>
+              <li>Vous pouvez voir votre classement dans ce salon</li>
             </ul>
           </div>
 
@@ -487,7 +487,7 @@ const __ = (key, replace = {}) => {
             <h3 class="mb-3 text-lg font-semibold text-blue-400">Que faire si je pense qu'il y a une erreur ?</h3>
             <p class="mb-2 text-neutral-300">Si vous pensez qu'il y a une erreur dans le calcul de votre ELO :</p>
             <ol class="list-inside list-decimal space-y-1 text-neutral-300">
-              <li>Vérifiez que le round était dans une room publique avec 3+ joueurs</li>
+              <li>Vérifiez que le round était dans un salon public avec 3+ joueurs</li>
               <li>Vérifiez votre position finale dans le round</li>
               <li>Vérifiez l'ELO de vos adversaires</li>
               <li>Contactez l'équipe de modération avec les détails du round concerné</li>
@@ -518,7 +518,7 @@ const __ = (key, replace = {}) => {
           </li>
           <li class="flex items-start gap-2">
             <span class="mt-1 text-green-400">✅</span>
-            <span><strong>Conditions</strong> : Seulement les rooms publiques avec 3+ joueurs et 80%+ de tracks jouées</span>
+            <span><strong>Conditions</strong> : Seulement les salons publics avec 3+ joueurs et 80%+ de tracks jouées</span>
           </li>
           <li class="flex items-start gap-2">
             <span class="mt-1 text-green-400">✅</span>

@@ -1,6 +1,6 @@
 @utility game-btn-play {
-  @apply relative flex min-h-[44px] w-full items-center justify-center gap-2 overflow-hidden rounded-lg px-4 text-xs font-bold uppercase tracking-[0.14em] text-white;
-  @apply transition-all duration-200;
+  @apply relative flex min-h-[44px] w-full items-center justify-center gap-2 overflow-hidden rounded-xl px-4 text-sm font-semibold tracking-[0.01em] text-white;
+  @apply transition-[background-color,box-shadow,scale] duration-200;
   @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 focus-visible:ring-offset-2 focus-visible:ring-offset-brand-midnight;
   @apply active:scale-[0.98];
 }
@@ -42,7 +42,7 @@
 
   /* ── Retro panels (HUD) ── */
   .retro-panel {
-    @apply relative overflow-hidden rounded-xl border border-white/10 bg-brand-deep;
+    @apply relative overflow-hidden rounded-2xl border border-white/10 bg-brand-deep;
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.06),
       0 16px 48px rgb(0 0 0 / 0.35);
@@ -50,7 +50,7 @@
 
   /* ── Section headers ── */
   .game-section-kicker {
-    @apply text-[10px] font-bold uppercase tracking-[0.28em] text-brand-secondary;
+    @apply text-xs font-semibold uppercase tracking-[0.14em] text-brand-secondary;
   }
 
   .retro-section-header {
@@ -118,18 +118,27 @@
 
   /* ── Cards ── */
   .game-card {
-    @apply relative overflow-hidden rounded-lg border border-white/10 bg-brand-deep transition duration-300 ease-out;
+    @apply relative overflow-hidden rounded-2xl border border-white/10 bg-brand-deep;
+    transition:
+      border-color 200ms ease-out,
+      box-shadow 250ms ease-out,
+      translate 250ms cubic-bezier(0.2, 0.8, 0.2, 1);
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.06),
       0 4px 16px rgb(0 0 0 / 0.28);
   }
 
   .group:hover .game-card,
+  .game-card:hover,
   .game-card:focus-within {
     @apply border-white/20;
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.07),
-      0 6px 20px rgb(0 0 0 / 0.32);
+      inset 0 1px 0 rgb(255 255 255 / 0.08),
+      0 14px 32px -8px rgb(0 0 0 / 0.45);
+
+    @media (prefers-reduced-motion: no-preference) {
+      translate: 0 -3px;
+    }
   }
 
   .game-card--live {
@@ -164,11 +173,6 @@
       0 0 14px rgb(var(--color-secondary) / 0.18);
   }
 
-  .game-card__scanlines {
-    @apply pointer-events-none absolute inset-0 z-[1] opacity-[0.035];
-    background: repeating-linear-gradient(0deg, transparent, transparent 3px, rgb(255 255 255 / 0.25) 3px, rgb(255 255 255 / 0.25) 4px);
-  }
-
   .game-card__poster-grid {
     @apply pointer-events-none absolute inset-0 z-[1] opacity-[0.12];
     background-image: linear-gradient(rgb(255 255 255 / 0.06) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / 0.06) 1px, transparent 1px);
@@ -176,7 +180,7 @@
   }
 
   .game-card__deck {
-    @apply relative border-t border-white/10 bg-brand-midnight/80 p-3 backdrop-blur-sm;
+    @apply relative border-t border-white/10 bg-brand-midnight/80 p-3.5 backdrop-blur-sm;
   }
 
   .game-card__stats {
@@ -190,7 +194,7 @@
   }
 
   .live-pill {
-    @apply relative inline-flex items-center gap-1.5 overflow-hidden rounded-md bg-brand-primary px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.15em] text-white;
+    @apply relative inline-flex items-center gap-1.5 overflow-hidden rounded-full bg-brand-primary px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.12em] text-white;
     box-shadow: var(--glow-primary);
   }
 
@@ -209,7 +213,7 @@
   }
 
   .retro-badge {
-    @apply inline-flex items-center rounded-sm border border-white/10 bg-brand-deep px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white;
+    @apply inline-flex items-center rounded-full border border-white/15 bg-brand-midnight/75 px-2.5 py-0.5 text-[11px] font-semibold text-white backdrop-blur-sm;
   }
 
   .retro-stat {
@@ -289,7 +293,10 @@
   }
 
   .sidebar-tile {
-    @apply relative flex min-h-[92px] flex-col items-center justify-center gap-2.5 rounded-lg border border-white/10 bg-brand-deep p-3 text-center transition;
+    @apply relative flex min-h-[92px] flex-col items-center justify-center gap-2.5 rounded-xl border border-white/10 bg-brand-deep p-3 text-center;
+    transition:
+      border-color 200ms ease-out,
+      background-color 200ms ease-out;
   }
 
   .sidebar-tile:hover {
@@ -297,11 +304,30 @@
   }
 
   .sidebar-tile__icon {
-    @apply flex h-11 w-11 items-center justify-center rounded-md border border-white/10 bg-brand-midnight text-white;
+    @apply flex h-11 w-11 items-center justify-center rounded-xl text-white;
+    background: rgb(var(--tile-color, var(--color-primary)) / 0.18);
+    color: rgb(var(--tile-color, var(--color-primary-light)));
+    box-shadow: inset 0 0 0 1px rgb(var(--tile-color, var(--color-primary)) / 0.35);
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition: scale 250ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
   }
 
-  .group:hover .sidebar-tile__icon {
-    @apply border-white/20;
+  .sidebar-tile--games {
+    --tile-color: var(--color-joy-mint);
+  }
+
+  .sidebar-tile--discord {
+    --tile-color: var(--color-joy-violet);
+  }
+
+  .sidebar-tile--rankings {
+    --tile-color: var(--color-joy-gold);
+  }
+
+  .sidebar-tile--shop {
+    --tile-color: var(--color-joy-coral);
   }
 
   .badge {
@@ -315,7 +341,48 @@
   }
 
   .retro-hero__icon {
-    @apply flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-brand-midnight text-white;
+    @apply flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-brand-midnight text-white;
+  }
+
+  /* ── Holiday snowfall (home) ── */
+  .holiday-snow {
+    @apply pointer-events-none fixed inset-0 z-30 hidden overflow-hidden;
+
+    /* No motion wanted: no snow at all rather than frozen flakes. */
+    @media (prefers-reduced-motion: no-preference) {
+      @apply block;
+    }
+  }
+
+  .holiday-snow__flake {
+    @apply absolute left-0 top-0 rounded-full;
+    width: var(--flake-size);
+    height: var(--flake-size);
+    opacity: var(--flake-opacity);
+    background: radial-gradient(circle, rgb(255 255 255) 0%, rgb(255 255 255 / 0.6) 55%, transparent 75%);
+    translate: var(--flake-x) -2vh;
+    animation: holiday-snowfall var(--flake-duration) linear var(--flake-delay) infinite;
+  }
+
+  @keyframes holiday-snowfall {
+    to {
+      translate: calc(var(--flake-x) + var(--flake-drift)) 102vh;
+    }
+  }
+
+  .holiday-snow-toggle {
+    @apply col-span-2 inline-flex min-h-[2.5rem] items-center justify-center gap-2 rounded-xl border border-white/10 px-3 text-sm font-medium text-white/80 transition-colors duration-200 hover:border-white/20 hover:bg-white/[0.06] hover:text-white;
+
+    /* Without motion there is no snow to stop. */
+    @media (prefers-reduced-motion: reduce) {
+      @apply hidden;
+    }
+  }
+
+  /* ── Holiday snow piles (logo, avatar) ── */
+  .snow-cap,
+  .logo-snow {
+    filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.35));
   }
 
   /* ── Home weekly podium (sidebar) ── */
@@ -344,7 +411,7 @@
   }
 
   .home-weekly-podium__badge {
-    @apply absolute -left-0.5 -top-0.5 z-10 flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-black shadow-md ring-2 ring-brand-deep;
+    @apply absolute -left-0.5 -top-0.5 z-10 flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-black shadow-md ring-2 ring-brand-deep;
   }
 
   .home-weekly-podium__badge--1 {
@@ -388,7 +455,7 @@
   }
 
   .home-weekly-podium__score {
-    @apply mt-1 text-[10px] font-bold leading-none text-white/90 tabular-nums;
+    @apply mt-1 text-[11px] font-bold leading-none text-white/90 tabular-nums;
   }
 
   .home-weekly-podium__score sup {
@@ -633,8 +700,8 @@
   }
 
   .home-rooms-switch {
-    @apply flex w-full gap-2 overflow-x-auto pb-0.5;
-    scroll-snap-type: x mandatory;
+    @apply flex w-full gap-2 overflow-x-auto p-1;
+    scroll-snap-type: x proximity;
     -ms-overflow-style: none;
     scrollbar-width: none;
   }
@@ -644,7 +711,7 @@
   }
 
   .home-rooms-switch__tab {
-    @apply min-h-[2.75rem] flex-shrink-0 snap-start rounded-full px-5 py-2.5 text-[11px] font-bold uppercase leading-none tracking-[0.14em] text-white/45 transition-[color,background-color,box-shadow,transform] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-brand-midnight sm:text-xs;
+    @apply relative min-h-[2.75rem] shrink-0 snap-start rounded-full px-5 py-2.5 text-sm font-semibold leading-none text-white/75 transition-[color,background-color,box-shadow] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-brand-midnight;
   }
 
   .home-rooms-switch__tab-inner {
@@ -652,15 +719,22 @@
   }
 
   .home-rooms-switch__tab-count {
-    @apply inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold normal-case tracking-normal text-inherit opacity-90;
+    @apply inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-xs font-semibold tabular-nums text-inherit;
   }
 
   .home-rooms-switch__tab:hover:not(.home-rooms-switch__tab--active) {
-    @apply bg-white/[0.06] text-white/75;
+    @apply bg-white/[0.08] text-white;
   }
 
   .home-rooms-switch__tab--active {
     @apply bg-brand-primary text-white shadow-[0_10px_28px_-12px_rgb(var(--color-primary)/0.65)];
+  }
+
+  /* Shape indicator: the selected tab must not rely on color alone (forced colors drop backgrounds). */
+  .home-rooms-switch__tab--active::after {
+    content: '';
+    @apply absolute bottom-1.5 left-1/2 w-5 -translate-x-1/2 rounded-full;
+    border-bottom: 2px solid currentColor;
   }
 
   .home-rooms-switch__tab--active .home-rooms-switch__tab-count {
@@ -684,7 +758,7 @@
   }
 
   .home-rooms-empty {
-    @apply rounded-xl border border-dashed border-white/15 bg-arena-panel/40 px-6 py-10 text-center;
+    @apply rounded-2xl border border-dashed border-white/15 bg-arena-panel/40 px-6 py-10 text-center;
   }
 
   .home-catalog-skeleton__shimmer {

@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { Link } from '@inertiajs/vue3'
 import { useDonationGoal } from '@/composables/useDonationGoal'
 import DonationMonthlySupporters from '@/Components/Donations/DonationMonthlySupporters.vue'
+import LucideIcon from '@/Components/Icons/LucideIcon.vue'
 
 defineProps({
   compact: {
@@ -96,6 +97,7 @@ watch(
       <div class="flex flex-col gap-2 pt-1">
         <a v-if="donationUrl" :href="donationUrl" target="_blank" rel="noopener noreferrer external nofollow" data-umami-event="Faire un don" class="game-btn-play-primary w-full" :class="compact ? 'min-h-[40px] text-[11px]' : ''">
           {{ ctaLabel }}
+          <LucideIcon name="coffee" icon-class="h-4 w-4 shrink-0" />
         </a>
         <Link :href="route('docs.support')" class="text-center text-xs text-white/50 underline-offset-2 transition-colors hover:text-white hover:underline">
           {{ translate('Donation transparency link') }}

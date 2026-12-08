@@ -182,7 +182,7 @@ class CategoryLandingTest extends TestCase
         $response->assertOk();
         $response->assertInertia(fn (AssertableInertia $page) => $page
             ->where('content.heading', 'Blind test par genre musical')
-            ->where('content.rooms_heading', 'Salles officielles par genre musical')
+            ->where('content.rooms_heading', 'Salons officiels par genre musical')
         );
         $response->assertSee('Rap FR', false);
         $response->assertSee('Blind test par genre musical', false);

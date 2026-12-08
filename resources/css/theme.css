@@ -26,6 +26,12 @@
   --color-accent-light: 132 192 198;
 
   --color-danger: 208 78 94;
+
+  /* Joyful accents (home ambiance, icons, highlights — not for body text backgrounds) */
+  --color-joy-coral: 255 138 112;
+  --color-joy-gold: 246 200 95;
+  --color-joy-mint: 94 220 190;
+  --color-joy-violet: 160 140 255;
   --color-danger-dark: 166 56 70;
 
   --glow-primary: 0 0 16px rgb(var(--color-primary) / 0.14);

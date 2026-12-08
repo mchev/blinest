@@ -2,7 +2,9 @@
 
 namespace App\Services;
 
+use App\Enums\ChallengeType;
 use App\Events\UserLevelUpdated;
+use App\Models\ChallengeAttempt;
 use App\Models\MinigameScore;
 use App\Models\Room;
 use App\Models\User;
@@ -11,6 +13,11 @@ use Illuminate\Support\Facades\Cache;
 
 class LevelCalculator
 {
+    /**
+     * Duels can be played between friends at will: their XP is capped.
+     */
+    private const DUEL_XP_CAP = 1500;
+
     /** List of metrics
      *
      * - login 7 days in a row (10 XP per week streak)
@@ -165,8 +172,17 @@ class LevelCalculator
 
         $this->userLevel->minigame_scores_total = $minigameScoreTotal;
 
+        $challengeXpByType = ChallengeAttempt::query()
+            ->join('challenges', 'challenges.id', '=', 'challenge_attempts.challenge_id')
+            ->where('challenge_attempts.user_id', $this->user->id)
+            ->selectRaw('challenges.type as challenge_type, sum(challenge_attempts.xp_awarded) as xp')
+            ->groupBy('challenges.type')
+            ->pluck('xp', 'challenge_type');
+
         $totalXp = $this->userLevel->score_public_rooms
             + min($minigameScoreTotal, 1000)
+            + (int) $challengeXpByType->get(ChallengeType::Daily->value, 0)
+            + min((int) $challengeXpByType->get(ChallengeType::Duel->value, 0), self::DUEL_XP_CAP)
             + min($userSeniorityInMonths * 50, 600)
             + min($this->userLevel->rooms_created_count * 100, 1000)
             + ($this->user->hasTeam() ? 200 : 0)

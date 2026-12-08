@@ -10,15 +10,15 @@ const steps = [
   },
   {
     number: 2,
-    title: 'Choisir une room',
-    description: "Parcourez les rooms disponibles sur la page d'accueil.",
-    details: ['Les rooms sont organisées par catégories : Années 2000, Disney, Chanson française, Rock, Pop, etc.', 'Chaque room affiche le nombre de joueurs actifs et le nombre de rounds joués', 'Cliquez sur une room pour voir ses détails et la rejoindre'],
+    title: 'Choisir un salon',
+    description: "Parcourez les salons disponibles sur la page d'accueil.",
+    details: ['Les salons sont organisés par catégories : Années 2000, Disney, Chanson française, Rock, Pop, etc.', 'Chaque salon affiche le nombre de joueurs actifs et le nombre de rounds joués', 'Cliquez sur un salon pour voir ses détails et le rejoindre'],
   },
   {
     number: 3,
-    title: 'Rejoindre la room',
-    description: 'Entrez dans la room et attendez que la partie commence.',
-    details: ['Si la room est privée, entrez le mot de passe fourni par le créateur', 'Les rooms publiques sont accessibles à tous sans mot de passe', 'Une fois dans la room, vous verrez la liste des joueurs et les paramètres de la partie'],
+    title: 'Rejoindre le salon',
+    description: 'Entrez dans le salon et attendez que la partie commence.',
+    details: ['Si le salon est privé, entrez le mot de passe fourni par le créateur', 'Les salons publics sont accessibles à tous sans mot de passe', 'Une fois dans le salon, vous verrez la liste des joueurs et les paramètres de la partie'],
   },
   {
     number: 4,
@@ -42,7 +42,7 @@ const steps = [
     number: 7,
     title: 'Continuer le round',
     description: "Le round continue avec plusieurs tracks jusqu'à la fin.",
-    details: ['Un round contient généralement plusieurs tracks (configurable par le créateur de la room)', 'À la fin du round, un podium affiche les trois meilleurs joueurs', 'Votre score total, votre level et votre ELO sont mis à jour automatiquement'],
+    details: ['Un round contient généralement plusieurs tracks (configurable par le créateur du salon)', 'À la fin du round, un podium affiche les trois meilleurs joueurs', 'Votre score total, votre level et votre ELO sont mis à jour automatiquement'],
   },
 ]
 </script>
@@ -110,11 +110,11 @@ const steps = [
           </li>
           <li class="flex items-start gap-3">
             <span class="font-bold text-green-400">✓</span>
-            <span><strong>Jouez régulièrement</strong> : Plus vous jouez, plus vous progressez dans les levels et l'ELO. Les rooms publiques comptent pour votre progression.</span>
+            <span><strong>Jouez régulièrement</strong> : Plus vous jouez, plus vous progressez dans les levels et l'ELO. Les salons publics comptent pour votre progression.</span>
           </li>
           <li class="flex items-start gap-3">
             <span class="font-bold text-green-400">✓</span>
-            <span><strong>Créez vos propres rooms</strong> : Créer des rooms et des playlists vous rapporte de l'XP et améliore votre level.</span>
+            <span><strong>Créez vos propres salons</strong> : Créer des salons et des playlists vous rapporte de l'XP et améliore votre level.</span>
           </li>
         </ul>
       </div>

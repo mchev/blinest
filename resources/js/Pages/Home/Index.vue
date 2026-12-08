@@ -1,11 +1,14 @@
 <script setup>
-import { Link, router, usePage } from '@inertiajs/vue3'
+import { onMounted } from 'vue'
+import { Deferred, router, usePage } from '@inertiajs/vue3'
 import Layout from '@/Layouts/AppLayout.vue'
 import Room from './partials/Room.vue'
 import HomeSectionHeader from './partials/HomeSectionHeader.vue'
 import HomeSidebar from './partials/HomeSidebar.vue'
 import PublicRoomsGrid from './partials/PublicRoomsGrid.vue'
 import DonationGoalMobileBar from '@/Components/Donations/DonationGoalMobileBar.vue'
+import HolidaySnow from '@/Components/Holiday/HolidaySnow.vue'
+import ChallengeModes from './partials/ChallengeModes.vue'
 
 defineProps({
   filters: Object,
@@ -23,14 +26,21 @@ defineProps({
   featured_rooms: Object,
   search_result: Object,
   weekly_top_users: Object,
+  challenge_teaser: Object,
 })
 
 const user = usePage().props.auth.user
+
+// The server-rendered landing is for crawlers only; the app replaces it once mounted.
+onMounted(() => {
+  document.getElementById('seo-landing-server')?.remove()
+})
 </script>
 
 <template>
   <Layout>
-    <h1 class="sr-only">Blinest, {{ __('Free multiplayer music quizzes') }}</h1>
+    <HolidaySnow v-if="$page.props.holiday_season" />
+    <h1 class="sr-only">Blinest : {{ __('Home meta title') }}</h1>
 
     <!-- Search Results -->
     <section v-if="search_result" class="mb-12">
@@ -55,7 +65,7 @@ const user = usePage().props.auth.user
               <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z" />
             </svg>
           </div>
-          <p class="text-sm font-bold uppercase leading-snug tracking-wide text-white">
+          <p class="text-sm font-semibold leading-snug text-white">
             {{ __('Pick a room, listen to the excerpt, be the fastest to answer.') }}
           </p>
         </div>
@@ -65,6 +75,14 @@ const user = usePage().props.auth.user
       <div class="flex flex-col gap-8 lg:flex-row lg:gap-8 xl:gap-10">
         <!-- Main Content -->
         <section class="min-w-0 flex-1 space-y-8">
+          <Deferred data="challenge_teaser">
+            <template #fallback>
+              <div class="grid gap-3 sm:grid-cols-2" aria-hidden="true">
+                <div v-for="index in 2" :key="index" class="h-[84px] animate-pulse rounded-2xl border border-white/10 bg-white/5" />
+              </div>
+            </template>
+            <ChallengeModes v-if="challenge_teaser" :teaser="challenge_teaser" />
+          </Deferred>
           <PublicRoomsGrid v-if="catalog_items" :catalog="catalog" :catalog-items="catalog_items" :catalog-category-id="catalog_category_id" :catalog-category-ids="catalog_category_ids" :categories="public_categories" :community-categories="community_categories" :catalog-tab-player-counts="catalog_tab_player_counts" :hidden-category-ids="homepage_hidden_category_ids" />
         </section>
 

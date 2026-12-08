@@ -57,10 +57,7 @@ class HeadServiceProvider extends ServiceProvider
                 ->schema(Schema::organization()
                     ->name('Blinest')
                     ->url($appUrl)
-                    ->logo(url('images/statics/logo_blinest.png')))
-                ->schema(Schema::webSite()
-                    ->name('Blinest')
-                    ->url($appUrl));
+                    ->logo(url('images/statics/logo_blinest.png')));
 
             foreach (['en_US', 'es_ES'] as $alternateLocale) {
                 if ($alternateLocale !== $locale) {

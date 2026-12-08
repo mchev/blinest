@@ -10,7 +10,7 @@
 
         <meta charset="utf-8">
         <link rel="preconnect" href="https://fonts.bunny.net" crossorigin>
-        <link rel="stylesheet" href="https://fonts.bunny.net/css?family=poppins:300">
+        <link rel="stylesheet" href="https://fonts.bunny.net/css?family=poppins:300,500,600,700&display=swap">
         @head
 
         @production
@@ -24,8 +24,6 @@
             gtag('config', 'G-4YLB1LND9B');
             </script>
         @endproduction
-
-        <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.all.js"></script>
 
         @vite(['resources/js/app.js', "resources/js/Pages/{$page['component']}.vue"])
         @routes()

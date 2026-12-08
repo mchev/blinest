@@ -37,6 +37,12 @@ export default {
           'accent-dark': withAlpha('--color-accent-dark'),
           'accent-light': withAlpha('--color-accent-light'),
         },
+        joy: {
+          coral: withAlpha('--color-joy-coral'),
+          gold: withAlpha('--color-joy-gold'),
+          mint: withAlpha('--color-joy-mint'),
+          violet: withAlpha('--color-joy-violet'),
+        },
         red: {
           DEFAULT: '#307C82',
           50: '#eef8f9',

@@ -6,14 +6,20 @@
 
 @import 'theme';
 
+/* Poppins is loaded in 300, 500, 600 and 700: regular text keeps the light 300 cut it has always rendered with. */
+@theme {
+  --font-weight-normal: 300;
+}
+
 @import 'custom';
+@import 'challenges';
 @import 'buttons';
 @import 'form';
 @import 'transitions';
 
 @layer base {
   body {
-    @apply font-sans text-white antialiased;
+    @apply font-sans font-normal text-white antialiased;
     background-color: var(--surface-base);
     background-image: linear-gradient(rgb(var(--color-deep) / 0.04) 1px, transparent 1px), linear-gradient(90deg, rgb(var(--color-deep) / 0.04) 1px, transparent 1px), radial-gradient(ellipse 90% 60% at 50% -10%, rgb(var(--color-deep) / 0.5), transparent 55%), radial-gradient(ellipse 50% 40% at 100% 50%, rgb(var(--color-deep) / 0.22), transparent 50%), radial-gradient(ellipse 50% 40% at 0% 80%, rgb(var(--color-deep) / 0.18), transparent 50%), linear-gradient(180deg, rgb(var(--color-midnight)) 0%, rgb(var(--color-midnight)) 100%);
     background-size:

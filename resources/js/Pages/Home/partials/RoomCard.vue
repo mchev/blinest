@@ -126,15 +126,13 @@ function dotActive(index) {
   <article ref="cardRef" class="group flex h-full w-full flex-col">
     <div class="game-card flex h-full flex-col" :class="{ 'game-card--live': isPlayingEmpty, 'game-card--hot': isPlayingWithPlayers }">
       <Link :href="roomHref" :rel="isPrivateRoom ? 'nofollow' : undefined" prefetch="hover" class="relative block overflow-hidden" :class="isFeatured ? 'aspect-[16/10]' : 'aspect-[16/9]'">
-        <img v-if="hasCustomPhoto" :src="room.photo" :alt="room.name" class="h-full w-full object-cover transition-transform duration-700 group-hover:scale-110" loading="lazy" />
-        <div v-else class="flex h-full w-full items-center justify-center bg-gradient-to-br transition-transform duration-700 group-hover:scale-105" :class="posterGradient" aria-hidden="true">
+        <img v-if="hasCustomPhoto" :src="room.photo" :alt="room.name" class="h-full w-full object-cover transition-transform duration-700 motion-safe:group-hover:scale-105" loading="lazy" />
+        <div v-else class="flex h-full w-full items-center justify-center bg-gradient-to-br transition-transform duration-700 motion-safe:group-hover:scale-105" :class="posterGradient" aria-hidden="true">
           <span class="game-card__poster-grid" aria-hidden="true" />
           <span class="select-none text-5xl font-black tracking-tighter text-white/[0.07] sm:text-6xl">
             {{ posterInitials }}
           </span>
         </div>
-
-        <span class="game-card__scanlines" aria-hidden="true" />
 
         <div class="absolute inset-0 bg-gradient-to-t from-brand-midnight via-brand-midnight/50 to-transparent" />
 
@@ -169,7 +167,7 @@ function dotActive(index) {
         </div>
 
         <div v-if="!isCatalog" class="absolute bottom-0 left-0 right-0 z-20 p-3">
-          <h3 class="truncate text-base font-bold uppercase tracking-wide text-white sm:text-lg" :title="room.name">
+          <h3 class="truncate text-base font-bold text-white sm:text-lg" :title="room.name">
             {{ room.name }}
           </h3>
           <div class="game-card__stats">
@@ -201,7 +199,7 @@ function dotActive(index) {
       <div class="game-card__deck flex flex-1 flex-col gap-3">
         <template v-if="isCatalog">
           <div class="min-w-0">
-            <h3 class="truncate text-sm font-bold uppercase tracking-wide text-white sm:text-base" :title="room.name">
+            <h3 class="truncate text-sm font-bold text-white sm:text-base" :title="room.name">
               {{ room.name }}
             </h3>
             <div class="game-card__stats">

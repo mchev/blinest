@@ -55,6 +55,33 @@ const segmentEndFormatted = computed(() => formatTime(segmentStart.value + 30))
 const audioDurationFormatted = computed(() => formatTime(audioDuration.value))
 
 // Format time in MM:SS format
+const LAMEJS_URL = 'https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.all.js'
+let lamejsLoading = null
+
+/**
+ * Load the MP3 encoder only when a track is uploaded, instead of on every page.
+ */
+function loadLamejs() {
+  if (window.lamejs) {
+    return Promise.resolve(window.lamejs)
+  }
+
+  lamejsLoading ??= new Promise((resolve, reject) => {
+    const script = document.createElement('script')
+    script.src = LAMEJS_URL
+    script.async = true
+    script.onload = () => resolve(window.lamejs)
+    script.onerror = () => {
+      lamejsLoading = null
+      script.remove()
+      reject(new Error('Unable to load the MP3 encoder'))
+    }
+    document.head.appendChild(script)
+  })
+
+  return lamejsLoading
+}
+
 function formatTime(timeInSeconds) {
   const minutes = Math.floor(timeInSeconds / 60)
   const seconds = Math.floor(timeInSeconds % 60)
@@ -143,7 +170,8 @@ async function extract30sSegment(file, start, duration = 30) {
     }
 
     // Convert to MP3 using lamejs
-    const mp3encoder = new window.lamejs.Mp3Encoder(2, sampleRate, 128)
+    const lamejs = await loadLamejs()
+    const mp3encoder = new lamejs.Mp3Encoder(2, sampleRate, 128)
     const mp3Data = []
 
     // Convert float32 to int16

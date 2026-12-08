@@ -17,6 +17,14 @@ class SeoLandingHtml
     /**
      * @param  array<string, mixed>  $data
      */
+    public function shareHome(array $data): void
+    {
+        View::share('seoLandingHtml', view('seo.home', $data)->render());
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
     public function shareCategory(array $data): void
     {
         View::share('seoLandingHtml', view('seo.category', $data)->render());

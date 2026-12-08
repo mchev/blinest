@@ -53,7 +53,7 @@ const update = () => {
 }
 
 const deleteRoom = () => {
-  if (confirm('Voules-vous vraiment supprimer cette room ?')) {
+  if (confirm('Voulez-vous vraiment supprimer ce salon ?')) {
     router.delete(route('rooms.destroy', props.room.id))
   }
 }

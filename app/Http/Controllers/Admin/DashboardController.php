@@ -2,9 +2,14 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\HolidayMode;
+use App\Models\Setting;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Symfony\Component\Console\Output\BufferedOutput;
 
@@ -29,6 +34,8 @@ class DashboardController extends AdminController
         return Inertia::render('Admin/Dashboard', [
             'diskSpace' => $diskSpace,
             'cacheDriver' => $cacheDriver,
+            'holidayMode' => HolidayMode::current()->value,
+            'holidayModeActive' => HolidayMode::current()->isActiveOn(now()),
         ]);
     }
 
@@ -54,5 +61,16 @@ class DashboardController extends AdminController
         Artisan::call('topusers:weekly', [], $output);
 
         return back()->withMessage($output->fetch());
+    }
+
+    public function updateHolidayMode(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'mode' => ['required', Rule::enum(HolidayMode::class)],
+        ]);
+
+        Setting::put(HolidayMode::SETTING_KEY, $validated['mode']);
+
+        return back()->with('success', 'Mode fêtes mis à jour.');
     }
 }

@@ -3,8 +3,10 @@ import { Link, usePage } from '@inertiajs/vue3'
 import Dropdown from '@/Components/Dropdown.vue'
 import LanguageSwitcher from '@/Components/LanguageSwitcher.vue'
 import UserAvatar from '@/Components/UserAvatar.vue'
+import SnowCap from '@/Components/Holiday/SnowCap.vue'
 
-const user = usePage().props.auth.user
+const page = usePage()
+const user = page.props.auth.user
 
 const isUrl = (...urls) => {
   let currentUrl = usePage().url.substr(1)
@@ -18,7 +20,8 @@ const isUrl = (...urls) => {
   <dropdown placement="bottom-end">
     <template #default>
       <div class="group flex cursor-pointer select-none items-center">
-        <div class="mr-1 whitespace-nowrap">
+        <div class="relative mr-1 whitespace-nowrap">
+          <SnowCap v-if="page.props.holiday_season" class="pointer-events-none absolute -top-[7px] left-0 z-10 w-10" />
           <UserAvatar :user="user" img-class="h-10 w-10 rounded-full border-2 border-white/20 transition-colors group-hover:border-brand-accent" crown-size="sm" />
         </div>
       </div>

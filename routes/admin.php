@@ -32,6 +32,9 @@ Route::prefix('admin')->name('admin.')->middleware('auth', 'auth.administrator')
     Route::post('/regenerate-top-10', [DashboardController::class, 'regenerateTop10'])
         ->name('regenerate-top-10');
 
+    Route::put('/holiday-mode', [DashboardController::class, 'updateHolidayMode'])
+        ->name('holiday-mode.update');
+
     // Storage Migration
     Route::get('/delete/track', function () {
         $track = Track::latest()->first();

@@ -19,7 +19,7 @@ defineProps({
   <section class="relative p-4" :class="{ 'border-b border-white/10': border }">
     <header v-if="kicker || title" class="mb-3">
       <p v-if="kicker" class="game-section-kicker">{{ kicker }}</p>
-      <h3 v-if="title" class="retro-title retro-title--secondary text-sm">
+      <h3 v-if="title" class="mt-1 truncate text-base font-bold text-white">
         {{ title }}
       </h3>
     </header>

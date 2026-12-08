@@ -28,7 +28,7 @@ const showingOptionsModal = ref(false)
 
 const stopRound = () => {
   if (!props.round) {
-    alert("Erreur : la room est en lecture mais aucune partie n'est en cours.")
+    alert("Erreur : le salon est en lecture mais aucune partie n'est en cours.")
     return
   }
   endingRound.value = true
