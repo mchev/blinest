@@ -129,8 +129,12 @@ class AppServiceProvider extends ServiceProvider
             $donationGoal = app(DonationGoalService::class);
             $donorPerks = app(DonorPerkService::class);
 
+            $user = auth()->user();
+
+            // Moderators of public rooms keep the official rooms running: no ads for them.
             $serveAds = ! $donationGoal->shouldDisableAds()
-                && ! $donorPerks->shouldDisableAdsForUser(auth()->user());
+                && ! $donorPerks->shouldDisableAdsForUser($user)
+                && ! $user?->isPublicModerator();
 
             $view->with('serveAds', $serveAds);
         });

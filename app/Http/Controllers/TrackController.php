@@ -42,7 +42,7 @@ class TrackController extends Controller
                     'dificulty' => $track->dificulty,
                     'up_votes' => $track->upVoters()->count(),
                     'down_votes' => $track->downVoters()->count(),
-                    'created_at' => $track->created_at->format('d/m/Y'),
+                    'created_at' => $track->created_at?->format('d/m/Y'),
                 ]),
         ]);
     }

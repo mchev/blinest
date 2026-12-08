@@ -56,6 +56,19 @@ class PlaylistTrackManagementTest extends TestCase
             );
     }
 
+    public function test_playlist_edit_opens_with_a_legacy_track_without_creation_date(): void
+    {
+        $owner = User::factory()->create();
+        $playlist = Playlist::query()->create(['name' => 'Legacy', 'user_id' => $owner->id]);
+        $track = $this->trackWithAnswers($playlist, $owner, []);
+        Track::query()->whereKey($track->id)->toBase()->update(['created_at' => null]);
+
+        $this->actingAs($owner)
+            ->get(route('playlists.edit', $playlist))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->where('tracks.data.0.created_at', null));
+    }
+
     public function test_owner_add_track_redirects_back_to_playlist_edit(): void
     {
         $owner = User::factory()->create();

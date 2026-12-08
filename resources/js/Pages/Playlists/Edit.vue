@@ -1,7 +1,7 @@
 <script setup>
 import { ref } from 'vue'
 import { router } from '@inertiajs/vue3'
-import { Link, useForm, usePage } from '@inertiajs/vue3'
+import { Deferred, Link, useForm, usePage } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
 import Card from '@/Components/Card.vue'
 import TextInput from '@/Components/TextInput.vue'
@@ -10,6 +10,7 @@ import SelectInput from '@/Components/SelectInput.vue'
 import LoadingButton from '@/Components/LoadingButton.vue'
 import TrashedMessage from '@/Components/TrashedMessage.vue'
 import TracksManager from '@/Components/Playlists/TracksManager.vue'
+import SuggestionsPanel from '@/Components/Playlists/SuggestionsPanel.vue'
 import ModeratorsManager from '@/Components/Playlists/ModeratorsManager.vue'
 import RoomsList from '@/Components/Playlists/RoomsList.vue'
 import ConfirmModal from '@/Components/ConfirmModal.vue'
@@ -21,6 +22,7 @@ const props = defineProps({
   answer_types: Object,
   tracks: Object,
   moderators: Object,
+  suggestions: Object,
 })
 
 const form = useForm(props.playlist)
@@ -78,6 +80,19 @@ const confirmRestore = () => {
       <!-- Main Content: Tracks Manager (first on mobile, left on desktop) -->
       <div class="min-w-0 flex-1">
         <TracksManager :playlist="playlist" :filters="filters" :tracks="tracks" :answer_types="answer_types" />
+
+        <Deferred data="suggestions">
+          <template #fallback>
+            <div class="mt-6 space-y-3 rounded-xl border border-white/10 p-4" aria-hidden="true">
+              <div class="h-4 w-48 animate-pulse rounded bg-white/10" />
+              <div class="flex gap-2">
+                <div v-for="chip in 4" :key="chip" class="h-7 w-24 animate-pulse rounded-full bg-white/5" />
+              </div>
+              <div v-for="row in 3" :key="row" class="h-14 animate-pulse rounded-lg bg-white/5" />
+            </div>
+          </template>
+          <SuggestionsPanel v-if="suggestions" :suggestions="suggestions" class="mt-6" />
+        </Deferred>
       </div>
 
       <!-- Sidebar: Settings & Info (second on mobile, right on desktop) -->

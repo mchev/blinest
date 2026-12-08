@@ -10,6 +10,7 @@ use App\Services\MusicProviders\BlinestLikesService;
 use App\Services\MusicProviders\DeezerService;
 use App\Services\MusicProviders\SpotifyService;
 use App\Services\Playlists\PlaylistCsvExportService;
+use App\Services\Playlists\PlaylistSuggestionsService;
 use App\Services\Tracks\TrackDownvoteBreakdownService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Redirect;
@@ -170,6 +171,12 @@ class PlaylistController extends Controller
                         ])
                         ->all();
                 }),
+                'suggestions' => Inertia::defer(fn () => app(PlaylistSuggestionsService::class)->forPlaylist(
+                    $playlist,
+                    auth()->user(),
+                    Request::string('suggestions_status')->toString() ?: null,
+                    Request::integer('suggestions_page', 1),
+                )),
                 'tracks' => $tracks->through(fn ($track) => [
                     'id' => $track->id,
                     'provider' => $track->provider,
@@ -181,7 +188,7 @@ class PlaylistController extends Controller
                     'up_votes' => $track->upVoters->count(),
                     'down_votes' => $track->downVoters->count(),
                     'downvote_breakdown' => $downvoteBreakdown[$track->id] ?? [],
-                    'created_at' => $track->created_at->format('d/m/Y'),
+                    'created_at' => $track->created_at?->format('d/m/Y'),
                 ]),
             ]);
         }

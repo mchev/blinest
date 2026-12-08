@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\Category;
 use App\Models\Donation;
+use App\Models\Room;
 use App\Models\User;
 use App\Services\Donations\DonationGoalService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -136,5 +138,24 @@ class DonationGoalTest extends TestCase
 
         $response->assertOk();
         $this->assertStringContainsString('pagead2.googlesyndication.com/pagead/js/adsbygoogle.js', $response->getContent());
+    }
+
+    public function test_public_room_moderators_get_no_adsense(): void
+    {
+        $this->app->detectEnvironment(fn (): string => 'production');
+
+        $moderator = User::factory()->create(['is_guest' => false]);
+        $room = Room::factory()->create([
+            'user_id' => $moderator->id,
+            'category_id' => Category::factory()->create()->id,
+            'is_public' => true,
+            'is_featured' => false,
+        ]);
+        $room->moderators()->attach($moderator->id);
+
+        $response = $this->actingAs($moderator)->get(route('home'));
+
+        $response->assertOk();
+        $this->assertStringNotContainsString('pagead2.googlesyndication.com/pagead/js/adsbygoogle.js', $response->getContent());
     }
 }
