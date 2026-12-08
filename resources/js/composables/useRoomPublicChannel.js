@@ -1,10 +1,9 @@
 import { ref, computed, watch, onMounted, onUnmounted, inject } from 'vue'
-
-const PUBLIC_STATE_POLL_MS = 30_000
+import { watchRoomPublicState } from './roomPublicStatePoller'
 
 /**
  * Live state for homepage room cards via public Echo channel.
- * Subscribes only while the card is visible (IntersectionObserver).
+ * Subscribes only while the card is visible (IntersectionObserver); polling is shared by all cards.
  */
 export function useRoomPublicChannel(room, rootRef) {
   const reportTabPlayerDelta = inject('reportTabPlayerDelta', null)
@@ -45,7 +44,7 @@ export function useRoomPublicChannel(room, rootRef) {
   let echoChannel = null
   let observer = null
   let bumpTimeout = null
-  let pollInterval = null
+  let stopWatchingState = null
   let lastReportedMemberCount = room.subscriptions ?? 0
 
   function reportMemberCountDelta(nextCount) {
@@ -95,26 +94,8 @@ export function useRoomPublicChannel(room, rootRef) {
     channel.listen('RoomPublicState', applyPublicState)
   }
 
-  function startPolling() {
-    if (pollInterval) {
-      return
-    }
-
-    pollInterval = setInterval(fetchInitialPublicState, PUBLIC_STATE_POLL_MS)
-  }
-
-  function stopPolling() {
-    if (!pollInterval) {
-      return
-    }
-
-    clearInterval(pollInterval)
-    pollInterval = null
-  }
-
   function subscribeEcho() {
-    fetchInitialPublicState()
-    startPolling()
+    stopWatchingState ??= watchRoomPublicState(room.id, applyPublicState)
 
     if (echoChannel || !window.Echo) {
       return
@@ -124,29 +105,9 @@ export function useRoomPublicChannel(room, rootRef) {
     listenForPublicState(echoChannel)
   }
 
-  async function fetchInitialPublicState() {
-    if (!room.slug) {
-      return
-    }
-
-    try {
-      const response = await fetch(route('rooms.public-state', { room: room.slug }), {
-        headers: {
-          Accept: 'application/json',
-          'X-Requested-With': 'XMLHttpRequest',
-        },
-      })
-
-      if (response.ok) {
-        applyPublicState(await response.json())
-      }
-    } catch {
-      // Ignore network errors; Echo or the next poll will catch up.
-    }
-  }
-
   function leaveEcho() {
-    stopPolling()
+    stopWatchingState?.()
+    stopWatchingState = null
 
     if (!echoChannel || !window.Echo) {
       echoChannel = null

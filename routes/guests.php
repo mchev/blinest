@@ -77,9 +77,10 @@ Route::get('language/{language}', function (string $language) {
 
 // Room pages — /rooms/{slug}, locale via session
 Route::middleware(['auth.banned', 'ip.banned'])->group(function (): void {
-    Route::get('rooms/{room:slug}/public-state', [RoomController::class, 'publicState'])
-        ->name('rooms.public-state')
-        ->middleware('throttle:120,1,room-public-state');
+    // One request per homepage refresh: anonymous visitors behind the same IP (school, mobile carrier) share this limit.
+    Route::get('rooms/public-states', [RoomController::class, 'publicStates'])
+        ->name('rooms.public-states')
+        ->middleware('throttle:300,1,room-public-states');
 
     Route::get('rooms/{room:slug}', [RoomController::class, 'show'])
         ->name('rooms.show');

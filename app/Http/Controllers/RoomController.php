@@ -22,6 +22,7 @@ use App\Services\Rooms\OfficialRoomRegistry;
 use App\Services\Rooms\RoomContentService;
 use App\Services\Rooms\RoomLandingService;
 use App\Services\Rooms\RoomParticipationService;
+use App\Services\Rooms\RoomPublicStateService;
 use App\Services\Tracks\TrackAnswerCacheService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -318,11 +319,6 @@ class RoomController extends Controller
         return Redirect::back()->with('success', __('Options updated'));
     }
 
-    public function updateUserCount(Request $request, Room $room)
-    {
-        $room->update(['user_count' => $request->get('count')]);
-    }
-
     public function destroy(Room $room)
     {
         $room->deletePhoto();
@@ -493,15 +489,16 @@ class RoomController extends Controller
     }
 
     /**
-     * Public snapshot for homepage room cards (no auth).
+     * Public snapshots for every room card visible on the homepage, in one request.
      */
-    public function publicState(Room $room): JsonResponse
+    public function publicStates(Request $request, RoomPublicStateService $publicStates): JsonResponse
     {
-        if ($room->trashed()) {
-            abort(404);
-        }
+        $validated = $request->validate([
+            'rooms' => ['required', 'array', 'max:60'],
+            'rooms.*' => ['integer'],
+        ]);
 
-        return response()->json($room->publicStatePayload());
+        return response()->json($publicStates->forRooms(array_values(array_unique(array_map('intval', $validated['rooms'])))));
     }
 
     public function start(Request $request, Room $room)

@@ -1614,5 +1614,6 @@
     "Send (:count)": "Envoyer (:count)",
     "Dismiss": "Masquer",
     "Too many searches, wait a few seconds and try again.": "Trop de recherches, patiente quelques secondes et réessaie.",
-    "Search is unavailable for the moment.": "La recherche est indisponible pour le moment."
+    "Search is unavailable for the moment.": "La recherche est indisponible pour le moment.",
+    "Too many answers in a short time, slow down a little": "Trop de réponses d'un coup, ralentis un peu"
 }

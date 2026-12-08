@@ -58,7 +58,6 @@ class Room extends Model
         'track_duration',
         'pause_between_rounds',
         'discord_webhook_url',
-        'user_count',
     ];
 
     public function getRouteKeyName()

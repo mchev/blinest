@@ -100,13 +100,19 @@ const connectionState = ref('connected')
 let echoConnectionUnsubscribe = null
 const adsDisabled = useAdsDisabled()
 const roomAdsEnabled = computed(() => joined.value && !round.value?.is_playing && !room.value.is_playing && !adsDisabled.value)
-/** Handler for beforeunload so we can remove it (same reference for add/removeEventListener). */
-function onBeforeUnloadPresenceLeft() {
+/**
+ * pagehide, unlike beforeunload, also fires on iOS Safari and when the page enters the back/forward cache.
+ * Same references for add/removeEventListener.
+ */
+function onPageHidePresenceLeft() {
   callPresenceLeft({ useBeacon: true })
 }
 
-function dispatchUserCount(count) {
-  Echo.private(`room.count.${room.value.id}`).whisper('updatedUserCount', { count })
+/** Restored from the back/forward cache: the server already removed us, join again. */
+function onPageShowPresenceRejoin(event) {
+  if (event.persisted && joined.value) {
+    axios.post(`/rooms/${room.value.id}/presence-joined`).catch(() => {})
+  }
 }
 
 function startPresenceHeartbeat() {
@@ -126,8 +132,8 @@ function stopPresenceHeartbeat() {
 
 /**
  * Notify server that the user left the room (remove from presence list).
- * Used on navigation (onBeforeUnmount) and on tab/window close (beforeunload).
- * On beforeunload we use fetch(keepalive) + X-XSRF-TOKEN so the request is sent
+ * Used on navigation (onBeforeUnmount) and on tab/window close (pagehide).
+ * On pagehide we use fetch(keepalive) + X-XSRF-TOKEN so the request is sent
  * when the tab closes (axios would be cancelled).
  */
 function callPresenceLeft(options = {}) {
@@ -220,17 +226,14 @@ onMounted(() => {
         const hasMe = users.some((u) => u.id === user.id)
         const list = hasMe ? users : [{ ...user }, ...users]
         roomState.value.users = list
-        if (list.length > 0 && list[0].id === user.id) dispatchUserCount(list.length)
       })
       .joining((userJoining) => {
         if (!roomState.value.users.some((u) => u.id === userJoining.id)) {
           roomState.value.users = [...roomState.value.users, userJoining]
-          if (roomState.value.users[0]?.id === user.id) dispatchUserCount(roomState.value.users.length)
         }
       })
       .leaving((userLeaving) => {
         roomState.value.users = roomState.value.users.filter((u) => u.id !== userLeaving.id)
-        if (roomState.value.users[0]?.id === user.id) dispatchUserCount(roomState.value.users.length)
       })
       .listen('RoomState', (e) => {
         if (e.scores != null) roomState.value.scores = normalizeScores(e.scores)
@@ -305,7 +308,8 @@ onMounted(() => {
       })
     }
   }
-  window.addEventListener('beforeunload', onBeforeUnloadPresenceLeft)
+  window.addEventListener('pagehide', onPageHidePresenceLeft)
+  window.addEventListener('pageshow', onPageShowPresenceRejoin)
 
   desktopChatMediaQuery = window.matchMedia('(min-width: 768px)')
   desktopChatMediaQuery.addEventListener('change', syncDesktopChatVisibility)
@@ -317,7 +321,8 @@ function syncDesktopChatVisibility() {
 }
 
 onBeforeUnmount(() => {
-  window.removeEventListener('beforeunload', onBeforeUnloadPresenceLeft)
+  window.removeEventListener('pagehide', onPageHidePresenceLeft)
+  window.removeEventListener('pageshow', onPageShowPresenceRejoin)
   clearFinalizingFallback()
   stopPresenceHeartbeat()
   callPresenceLeft()

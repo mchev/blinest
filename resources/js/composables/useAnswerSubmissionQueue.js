@@ -66,7 +66,8 @@ export function useAnswerSubmissionQueue({ getRound, getTrack, getCurrentTime, g
     }
 
     const status = error.response?.status
-    const isNetworkOrThrottle = !error.response || status === 429
+    const isNetworkError = !error.response
+    const isThrottled = status === 429
     const isConflict = status === 409
     const isInvalidTime = status === 400
 
@@ -74,7 +75,9 @@ export function useAnswerSubmissionQueue({ getRound, getTrack, getCurrentTime, g
       return
     }
 
-    if (isNetworkOrThrottle) {
+    if (isThrottled) {
+      onMessage({ type: 'bad', body: __('Too many answers in a short time, slow down a little') })
+    } else if (isNetworkError) {
       onMessage({ type: 'bad', body: __('Connection problem, please try again') })
     } else if (isInvalidTime) {
       onMessage({ type: 'bad', body: __('Answer window closed, try again on the next track') })

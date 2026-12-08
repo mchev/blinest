@@ -151,44 +151,38 @@ class HomePerformanceTest extends TestCase
                 ->where('catalog_items.data.0.current_track_index', 3));
     }
 
-    public function test_room_public_state_endpoint_returns_live_progress(): void
+    public function test_public_states_returns_every_requested_room_in_one_request(): void
     {
-        $category = Category::create(['name' => 'Pop']);
+        $category = Category::create(['name' => 'Rock']);
         $owner = User::factory()->create();
-
-        $room = Room::create([
-            'name' => 'Public State Room',
-            'slug' => 'public-state-room',
+        $makeRoom = fn (string $name, bool $isPlaying) => Room::create([
+            'name' => $name,
             'user_id' => $owner->id,
             'category_id' => $category->id,
             'is_public' => true,
             'is_featured' => false,
-            'is_playing' => true,
+            'is_playing' => $isPlaying,
             'track_duration' => 30,
             'tracks_by_round' => 10,
         ]);
+        $playingRoom = $makeRoom('Playing room', true);
+        $idleRoom = $makeRoom('Idle room', false);
+        $playingRoom->rounds()->create(['is_playing' => true, 'current' => 4, 'tracks' => [1, 2, 3, 4, 5]]);
 
-        $room->rounds()->create([
-            'is_playing' => true,
-            'current' => 2,
-            'tracks' => [1, 2, 3, 4, 5],
-        ]);
-
-        $this->mock(RoomPresenceService::class, function ($mock) use ($room): void {
-            $mock->shouldReceive('getMemberCount')
-                ->with(Mockery::on(fn ($arg) => $arg->id === $room->id))
-                ->andReturn(3);
+        $this->mock(RoomPresenceService::class, function ($mock) use ($playingRoom, $idleRoom): void {
+            $mock->shouldReceive('getMemberCountsForRooms')->once()->andReturn([$playingRoom->id => 7, $idleRoom->id => 0]);
         });
 
-        $this->getJson(route('rooms.public-state', ['room' => $room->slug]))
+        $this->getJson(route('rooms.public-states', ['rooms' => [$playingRoom->id, $idleRoom->id, 999999]]))
             ->assertOk()
-            ->assertJson([
-                'roomId' => $room->id,
-                'memberCount' => 3,
-                'currentTrackIndex' => 2,
-                'tracksByRound' => 10,
-                'isPlaying' => true,
-            ]);
+            ->assertJsonCount(2)
+            ->assertJsonFragment(['roomId' => $playingRoom->id, 'memberCount' => 7, 'currentTrackIndex' => 4, 'tracksByRound' => 10, 'isPlaying' => true])
+            ->assertJsonFragment(['roomId' => $idleRoom->id, 'memberCount' => 0, 'currentTrackIndex' => 0, 'isPlaying' => false]);
+    }
+
+    public function test_public_states_rejects_oversized_batches(): void
+    {
+        $this->getJson(route('rooms.public-states', ['rooms' => range(1, 61)]))->assertUnprocessable();
     }
 
     public function test_homepage_includes_all_public_rooms(): void

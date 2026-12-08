@@ -868,5 +868,6 @@
     "Send (:count)": "Send (:count)",
     "Dismiss": "Dismiss",
     "Too many searches, wait a few seconds and try again.": "Too many searches, wait a few seconds and try again.",
-    "Search is unavailable for the moment.": "Search is unavailable for the moment."
+    "Search is unavailable for the moment.": "Search is unavailable for the moment.",
+    "Too many answers in a short time, slow down a little": "Too many answers in a short time, slow down a little"
 }

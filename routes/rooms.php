@@ -44,11 +44,6 @@ Route::middleware(['auth', 'logout.banned', 'not.guest'])->group(function () {
     Route::delete('rooms/{room}/picture/delete', [RoomController::class, 'deletePicture'])
         ->name('rooms.picture.delete');
 
-    // Update user count
-    Route::post('rooms/{room}/update-user-count', [RoomController::class, 'updateUserCount'])
-        ->name('rooms.update-user-count')
-        ->middleware('throttle:10,1,room-user-count'); // Limit to 10 requests per minute
-
     // Rooms Messages
     Route::post('rooms/{room}/message', [RoomMessageController::class, 'store'])
         ->middleware('throttle:chat-messages')
