@@ -125,6 +125,21 @@ useClickOutside(emojiPickerRef, () => {
   showEmojiPicker.value = false
 })
 
+/**
+ * Touch screens have no hover (Tailwind v4 only applies hover: on devices that support it):
+ * tapping a message reveals its actions, tapping elsewhere hides them.
+ */
+const areActionsRevealed = ref(false)
+
+const toggleActionsOnTap = (event) => {
+  if (event.target.closest('button, a, input, textarea')) return
+  areActionsRevealed.value = !areActionsRevealed.value
+}
+
+useClickOutside(messageRef, () => {
+  areActionsRevealed.value = false
+})
+
 // Calculate emoji picker position based on messages container, not viewport
 const calculateEmojiPickerPosition = () => {
   if (!messageRef.value || !emojiPickerRef.value) return
@@ -229,8 +244,8 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div ref="messageRef" class="chat-message group">
-    <div class="absolute right-2 top-2 z-20 hidden flex-row gap-1 group-hover:flex">
+  <div ref="messageRef" class="chat-message group" @click="toggleActionsOnTap">
+    <div class="absolute right-2 top-2 z-20 flex-row gap-1 group-hover:flex" :class="areActionsRevealed || showEmojiPicker ? 'flex' : 'hidden'">
       <button class="chat-icon-btn text-base" @click="toggleEmojiPicker" title="Réagir" type="button">😊</button>
       <button v-if="shouldShowReportButton" class="chat-icon-btn disabled:opacity-50" :disabled="reporting" @click="report" :title="reported ? __('Reported') : __('Report this message')" type="button">
         <svg v-if="!reported" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4 text-brand-primary">

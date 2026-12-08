@@ -3,9 +3,14 @@ import FlashMessages from '@/Components/FlashMessages.vue'
 import Navbar from '@/Components/Navbar.vue'
 import SkipLink from '@/Components/SkipLink.vue'
 import MobileBottomNav from '@/Components/MobileBottomNav.vue'
+import { ref } from 'vue'
+import { useAutoAdsLayoutGuard } from '@/composables/useAutoAdsLayoutGuard'
+
+const layoutRoot = ref(null)
+useAutoAdsLayoutGuard(layoutRoot)
 </script>
 <template>
-  <div class="text-white">
+  <div ref="layoutRoot" class="text-white">
     <SkipLink />
     <div id="dropdown" />
     <div class="md:flex md:flex-col">
