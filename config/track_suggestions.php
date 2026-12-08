@@ -77,6 +77,11 @@ return [
         'min_reason_downvotes' => (int) env('TRACK_QUALITY_MIN_REASON_DOWNVOTES', 3),
 
         /*
+        | Precise reports (wrong or missing answer, off-topic, other with a comment) flag the track sooner.
+        */
+        'min_report_downvotes' => (int) env('TRACK_QUALITY_MIN_REPORT_DOWNVOTES', 1),
+
+        /*
         | A track found by less than this share of players, over enough players, is flagged as "almost never found".
         */
         'min_find_rate' => 0.05,

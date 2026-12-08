@@ -2,7 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\AnswerType;
 use App\Models\Playlist;
+use App\Models\Track;
+use App\Models\TrackAnswer;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -34,6 +37,25 @@ class PlaylistTrackManagementTest extends TestCase
         $response->assertForbidden();
     }
 
+    public function test_search_matches_keywords_spread_over_several_answers(): void
+    {
+        $owner = User::factory()->create();
+        $playlist = Playlist::query()->create(['name' => 'Search', 'user_id' => $owner->id]);
+        $artist = AnswerType::create(['name' => 'Artist']);
+        $title = AnswerType::create(['name' => 'Title']);
+        $wanted = $this->trackWithAnswers($playlist, $owner, [$artist->id => 'Daft Punk', $title->id => 'One More Time']);
+        $this->trackWithAnswers($playlist, $owner, [$artist->id => 'Daft Punk', $title->id => 'Around the World']);
+        $this->trackWithAnswers($playlist, $owner, [$artist->id => 'Queen', $title->id => 'One Vision']);
+
+        $this->actingAs($owner)
+            ->get(route('playlists.edit', ['playlist' => $playlist, 'search' => 'daft one']))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->has('tracks.data', 1)
+                ->where('tracks.data.0.id', $wanted->id)
+            );
+    }
+
     public function test_owner_add_track_redirects_back_to_playlist_edit(): void
     {
         $owner = User::factory()->create();
@@ -60,5 +82,26 @@ class PlaylistTrackManagementTest extends TestCase
             'playlist_id' => $playlist->id,
             'provider_id' => 'abc123',
         ]);
+    }
+
+    /**
+     * @param  array<int, string>  $answers  answer type id => value
+     */
+    private function trackWithAnswers(Playlist $playlist, User $owner, array $answers): Track
+    {
+        $track = Track::query()->create([
+            'playlist_id' => $playlist->id,
+            'user_id' => $owner->id,
+            'provider' => 'deezer',
+            'provider_id' => (string) fake()->unique()->numberBetween(1, 999999),
+            'preview_url' => 'deezer://preview',
+            'artwork_url' => 'https://example.com/art.jpg',
+        ]);
+
+        foreach ($answers as $typeId => $value) {
+            TrackAnswer::create(['track_id' => $track->id, 'answer_type_id' => $typeId, 'value' => $value, 'score' => 1]);
+        }
+
+        return $track;
     }
 }

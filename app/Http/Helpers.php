@@ -15,32 +15,29 @@ if (! function_exists('pusher')) {
 }
 
 if (! function_exists('sanitizeString')) {
+    /**
+     * Normalizes an answer or a guess: lowercase ASCII words, no parentheses, numbers as digits, no articles.
+     * Numbers and articles are replaced as whole words only ("punk" must not become "p1k").
+     */
     function sanitizeString($string)
     {
-        // Articles
-        $articles = [
-            'the ',
-            'and ',
-            '& ',
-            'et ',
-        ];
-
         // Remove all between parenthesis (including nested parentheses)
-        // Use a recursive approach to handle nested parentheses
         while (preg_match("/\([^()]*\)/", $string)) {
             $string = preg_replace("/\([^()]*\)/", '', $string);
         }
         // Remove any remaining opening or closing parentheses
         $string = str_replace(['(', ')'], '', $string);
 
-        // Slugify to clean special characters
+        // Slugify to clean special characters ("&" becomes "and")
         $string = Str::slug($string, ' ');
 
         // Replace text numbers to numeric numbers
         $string = replaceNumbers($string);
 
         // Remove articles
-        return str_replace($articles, '', $string);
+        $string = preg_replace('/\b(?:the|and|et)\b/', '', $string);
+
+        return trim((string) preg_replace('/ {2,}/', ' ', $string));
     }
 }
 
@@ -65,10 +62,13 @@ if (! function_exists('formatVoteNumbers')) {
 if (! function_exists('replaceNumbers')) {
     function replaceNumbers(string $string)
     {
-        $find = ['un', 'one', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix', 'vingt', 'trente', 'quarante', 'cinquante', 'fifty', 'soixante', 'soixantedix', 'quatrevingt', 'quatrevingtdix', 'cent', 'mille'];
+        $numbers = [
+            'un' => '1', 'one' => '1', 'deux' => '2', 'trois' => '3', 'quatre' => '4', 'cinq' => '5', 'six' => '6',
+            'sept' => '7', 'huit' => '8', 'neuf' => '9', 'dix' => '10', 'vingt' => '20', 'trente' => '30',
+            'quarante' => '40', 'cinquante' => '50', 'fifty' => '50', 'soixante' => '60', 'soixantedix' => '70',
+            'quatrevingt' => '80', 'quatrevingtdix' => '90', 'cent' => '100', 'mille' => '1000',
+        ];
 
-        $replace = ['1', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '20', '30', '40', '50', '50', '60', '70', '80', '90', '100', '1000'];
-
-        return str_replace($find, $replace, $string);
+        return preg_replace_callback('/\b[a-z]+\b/', fn (array $word) => $numbers[$word[0]] ?? $word[0], $string);
     }
 }

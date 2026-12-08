@@ -22,6 +22,12 @@ class DownvoteTrackRequest extends FormRequest
     {
         return [
             'reason' => ['nullable', Rule::enum(TrackDownvoteReason::class)],
+            'comment' => [
+                Rule::requiredIf(fn () => $this->input('reason') === TrackDownvoteReason::Other->value),
+                'nullable',
+                'string',
+                'max:280',
+            ],
         ];
     }
 
@@ -57,5 +63,12 @@ class DownvoteTrackRequest extends FormRequest
         }
 
         return TrackDownvoteReason::from($reason);
+    }
+
+    public function comment(): ?string
+    {
+        $comment = trim((string) $this->validated('comment'));
+
+        return $comment === '' ? null : $comment;
     }
 }

@@ -4,15 +4,7 @@ import Icon from '@/Components/Icon.vue'
 import MiniPlayer from '@/Components/MiniPlayer.vue'
 import SelectInput from '@/Components/SelectInput.vue'
 import { useTranslate } from '@/composables/useTranslate'
-
-const DOWNVOTE_REASON_LABELS = {
-  sound_quality: 'Poor sound quality',
-  difficulty: 'Too difficult',
-  passage_choice: 'Bad passage choice',
-  personal_taste: 'Not my taste',
-  controversial_artist: 'Controversial artist',
-  other: 'Other reason',
-}
+import { downvoteReasonLabel } from '@/utils/downvoteReasons'
 
 const props = defineProps({
   track: {
@@ -44,7 +36,7 @@ const downvoteBreakdown = computed(() => {
     .map(([reason, count]) => ({
       reason,
       count,
-      label: translate(DOWNVOTE_REASON_LABELS[reason] ?? reason),
+      label: translate(downvoteReasonLabel(reason)),
     }))
     .sort((a, b) => b.count - a.count)
 })

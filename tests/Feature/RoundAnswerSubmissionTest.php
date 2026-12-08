@@ -74,6 +74,22 @@ class RoundAnswerSubmissionTest extends TestCase
         $this->assertSame($titleAnswer->id, $titleResponse->json('good_answers.0.id'));
     }
 
+    public function test_opus_number_is_only_accepted_with_the_game_in_the_same_guess(): void
+    {
+        Event::fake([NewScore::class, UserHasFoundAllTheAnswers::class]);
+
+        [$round, $track, $player] = $this->createRoundWithArtistAndTitleAnswers();
+        $game = TrackAnswer::create(['track_id' => $track->id, 'answer_type_id' => AnswerType::create(['name' => 'Game'])->id, 'value' => 'Final Fantasy', 'score' => 1.0]);
+        $opus = TrackAnswer::create(['track_id' => $track->id, 'answer_type_id' => AnswerType::create(['name' => 'Opus'])->id, 'value' => '8', 'score' => 1.0]);
+        Cache::forget(Track::answersCacheKey($track->id));
+
+        $numberOnly = $this->actingAs($player)->postJson(route('rounds.track.check', [$round, $track]), ['text' => '8', 'words' => [], 'currentTime' => 3.0]);
+        $this->assertSame([], $numberOnly->json('good_answers'));
+
+        $withGame = $this->actingAs($player)->postJson(route('rounds.track.check', [$round, $track]), ['text' => 'Final Fantasy 8', 'words' => $numberOnly->json('words'), 'currentTime' => 4.0]);
+        $this->assertEqualsCanonicalizing([$game->id, $opus->id], array_column($withGame->json('good_answers'), 'id'));
+    }
+
     public function test_answer_is_rejected_when_current_time_exceeds_room_track_duration(): void
     {
         [$round, $track, $player] = $this->createRoundWithArtistAndTitleAnswers();

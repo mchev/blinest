@@ -73,6 +73,23 @@ class TrackQualityTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page->has('tracks.data', 0));
     }
 
+    public function test_a_single_answer_report_flags_the_track_with_its_comment(): void
+    {
+        [$moderator, , $playlist] = $this->createModeratedRoom();
+        $reported = $this->createTrack($playlist, 'Wrong answers song');
+        $this->downvote($reported, TrackDownvoteReason::Other, 1, 'The title is the album name');
+        $this->downvote($this->createTrack($playlist, 'Once badly cut'), TrackDownvoteReason::PassageChoice, 1);
+
+        $this->actingAs($moderator)
+            ->get(route('moderation.track-quality.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('tracks.data', 1)
+                ->where('tracks.data.0.id', $reported->id)
+                ->where('tracks.data.0.flags.other', 1)
+                ->where('tracks.data.0.comments.0.comment', 'The title is the album name')
+            );
+    }
+
     public function test_moderator_deletes_a_flagged_track(): void
     {
         Queue::fake([ProcessDeletedTrack::class]);
@@ -153,13 +170,14 @@ class TrackQualityTest extends TestCase
         return $track;
     }
 
-    private function downvote(Track $track, TrackDownvoteReason $reason, int $count): void
+    private function downvote(Track $track, TrackDownvoteReason $reason, int $count, ?string $comment = null): void
     {
         foreach (User::factory()->count($count)->create() as $voter) {
             DB::table('votes')->insert([
                 'user_id' => $voter->id,
                 'votes' => -1,
                 'downvote_reason' => $reason->value,
+                'downvote_comment' => $comment,
                 'votable_type' => $track->getMorphClass(),
                 'votable_id' => $track->id,
                 'created_at' => now()->subMinute(),

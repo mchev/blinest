@@ -8,6 +8,8 @@ use App\Models\Room;
 use App\Models\Track;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -19,10 +21,7 @@ class ModerationTrackQualityService
 {
     public const FLAG_LOW_FIND_RATE = 'low_find_rate';
 
-    private const ACTIONABLE_REASONS = [
-        TrackDownvoteReason::SoundQuality,
-        TrackDownvoteReason::PassageChoice,
-    ];
+    private const COMMENTS_PER_TRACK = 5;
 
     private const CACHE_SECONDS = 600;
 
@@ -40,10 +39,11 @@ class ModerationTrackQualityService
             ->with(['answers', 'playlist:id,name'])
             ->get()
             ->keyBy('id');
+        $comments = $this->recentComments($tracks);
 
         $items = collect($pageFlags)
             ->filter(fn (array $trackFlags, int $trackId) => $tracks->has($trackId))
-            ->map(fn (array $trackFlags, int $trackId) => $this->present($tracks[$trackId], $trackFlags))
+            ->map(fn (array $trackFlags, int $trackId) => $this->present($tracks[$trackId], $trackFlags, $comments[$trackId] ?? []))
             ->values();
 
         return new LengthAwarePaginator($items, count($flags), $perPage, $page, [
@@ -92,17 +92,12 @@ class ModerationTrackQualityService
             function () use ($playlistIds) {
                 $flags = [];
 
-                DB::table('votes')
-                    ->join('tracks', 'tracks.id', '=', 'votes.votable_id')
-                    ->where('votes.votable_type', (new Track)->getMorphClass())
-                    ->where('votes.votes', '<', 0)
-                    ->whereIn('votes.downvote_reason', array_map(fn (TrackDownvoteReason $reason) => $reason->value, self::ACTIONABLE_REASONS))
-                    ->whereIn('tracks.playlist_id', $playlistIds)
-                    ->where(fn ($query) => $query->whereNull('tracks.quality_reviewed_at')->orWhereColumn('votes.created_at', '>', 'tracks.quality_reviewed_at'))
+                $this->unreviewedDownvotes($playlistIds)
+                    ->whereIn('votes.downvote_reason', array_map(fn (TrackDownvoteReason $reason) => $reason->value, TrackDownvoteReason::actionable()))
                     ->groupBy('votes.votable_id', 'votes.downvote_reason')
-                    ->havingRaw('COUNT(*) >= ?', [config('track_suggestions.quality.min_reason_downvotes')])
                     ->selectRaw('votes.votable_id as track_id, votes.downvote_reason as reason, COUNT(*) as total')
                     ->get()
+                    ->filter(fn (object $row) => $row->total >= $this->threshold(TrackDownvoteReason::from($row->reason)))
                     ->each(function (object $row) use (&$flags) {
                         $flags[(int) $row->track_id][$row->reason] = (int) $row->total;
                     });
@@ -123,6 +118,66 @@ class ModerationTrackQualityService
                 return $flags;
             },
         );
+    }
+
+    /**
+     * Downvotes cast since the track was last reviewed, on the given playlists.
+     *
+     * @param  list<int>  $playlistIds
+     */
+    private function unreviewedDownvotes(array $playlistIds): QueryBuilder
+    {
+        return DB::table('votes')
+            ->join('tracks', 'tracks.id', '=', 'votes.votable_id')
+            ->where('votes.votable_type', (new Track)->getMorphClass())
+            ->where('votes.votes', '<', 0)
+            ->whereIn('tracks.playlist_id', $playlistIds)
+            ->where(fn ($query) => $query->whereNull('tracks.quality_reviewed_at')->orWhereColumn('votes.created_at', '>', 'tracks.quality_reviewed_at'));
+    }
+
+    /**
+     * A precise report (wrong answer, missing answer...) is worth a look on its own; sound or passage complaints need several.
+     */
+    private function threshold(TrackDownvoteReason $reason): int
+    {
+        return in_array($reason, TrackDownvoteReason::reportedProblems(), true)
+            ? (int) config('track_suggestions.quality.min_report_downvotes')
+            : (int) config('track_suggestions.quality.min_reason_downvotes');
+    }
+
+    /**
+     * Latest comments players left with their downvotes, per track.
+     *
+     * @param  Collection<int, Track>  $tracks
+     * @return array<int, list<array{reason: string, comment: string, created_at: string}>>
+     */
+    private function recentComments(Collection $tracks): array
+    {
+        if ($tracks->isEmpty()) {
+            return [];
+        }
+
+        $comments = [];
+
+        $this->unreviewedDownvotes($tracks->pluck('playlist_id')->unique()->values()->all())
+            ->whereIn('votes.votable_id', $tracks->modelKeys())
+            ->whereNotNull('votes.downvote_comment')
+            ->orderByDesc('votes.id')
+            ->limit(self::COMMENTS_PER_TRACK * $tracks->count())
+            ->get(['votes.votable_id', 'votes.downvote_reason', 'votes.downvote_comment', 'votes.created_at'])
+            ->each(function (object $vote) use (&$comments) {
+                $trackId = (int) $vote->votable_id;
+
+                if (count($comments[$trackId] ?? []) < self::COMMENTS_PER_TRACK) {
+                    $comments[$trackId][] = [
+                        'reason' => (string) $vote->downvote_reason,
+                        'comment' => (string) $vote->downvote_comment,
+                        'created_at' => (string) $vote->created_at,
+                    ];
+                }
+            });
+
+        return $comments;
     }
 
     /**
@@ -157,9 +212,10 @@ class ModerationTrackQualityService
 
     /**
      * @param  array<string, int|float>  $trackFlags
+     * @param  list<array{reason: string, comment: string, created_at: string}>  $comments
      * @return array<string, mixed>
      */
-    private function present(Track $track, array $trackFlags): array
+    private function present(Track $track, array $trackFlags, array $comments): array
     {
         $answers = $track->answers->keyBy(fn ($answer) => (string) $answer->answer_type_id);
 
@@ -171,6 +227,7 @@ class ModerationTrackQualityService
             'track_url' => $track->track_url,
             'playlist' => $track->playlist?->only(['id', 'name']),
             'flags' => $trackFlags,
+            'comments' => $comments,
             'stat_players' => $track->stat_players,
             'find_rate' => $track->stat_players > 0 ? round($track->stat_finds / $track->stat_players, 3) : null,
             'dificulty' => $track->dificulty,

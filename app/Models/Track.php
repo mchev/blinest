@@ -89,6 +89,19 @@ class Track extends Model
         return formatVoteNumbers(abs($this->totalDownvotes()));
     }
 
+    /**
+     * @return list<string>
+     */
+    public static function searchKeywords(string $search): array
+    {
+        $keywords = preg_split('/[\s,;]+/u', trim($search), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+        return array_slice(array_values(array_unique(array_map(
+            fn (string $keyword) => addcslashes($keyword, '%_\\'),
+            $keywords,
+        ))), 0, 8);
+    }
+
     public function scopeFilter($query, array $filters)
     {
         // Check if we need vote counts for filtering or sorting
@@ -103,9 +116,10 @@ class Track extends Model
         }
 
         $query->when($filters['search'] ?? null, function ($query, $search) {
-            $query->whereRelation('answers', function ($query) use ($search) {
-                $query->where('value', 'like', '%'.$search.'%');
-            });
+            // Keywords: "daft one more" finds the track whose artist answer has "daft" and title has "one more".
+            foreach (self::searchKeywords($search) as $keyword) {
+                $query->whereRelation('answers', 'value', 'like', '%'.$keyword.'%');
+            }
         })->when($filters['difficulty'] ?? null, function ($query, $difficulty) {
             $query->where('dificulty', $difficulty);
         })->when($filters['provider'] ?? null, function ($query, $provider) {

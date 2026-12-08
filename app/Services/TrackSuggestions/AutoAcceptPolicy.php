@@ -4,6 +4,7 @@ namespace App\Services\TrackSuggestions;
 
 use App\Enums\TrackSuggestionKind;
 use App\Enums\TrackSuggestionStatus;
+use App\Models\PlaylistTrackRemoval;
 use App\Models\TrackSuggestion;
 use App\Models\UserLevel;
 
@@ -29,6 +30,9 @@ class AutoAcceptPolicy
     public const ERA_MISMATCH = 'era_mismatch';
 
     public const DAILY_LIMIT = 'daily_limit';
+
+    /** A moderator already removed this track from the playlist. */
+    public const PREVIOUSLY_REMOVED = 'previously_removed';
 
     public function __construct(private PlaylistTrackIndex $trackIndex) {}
 
@@ -74,6 +78,10 @@ class AutoAcceptPolicy
             $blockers[] = self::ERA_MISMATCH;
         }
 
+        if ($this->wasRemoved($suggestion)) {
+            $blockers[] = self::PREVIOUSLY_REMOVED;
+        }
+
         if ($blockers === [] && $this->dailyLimitReached($suggestion, $config['daily_limit_per_playlist'])) {
             $blockers[] = self::DAILY_LIMIT;
         }
@@ -93,6 +101,15 @@ class AutoAcceptPolicy
         $decade = (int) $match[1];
 
         return $decade < 100 ? 1900 + $decade : $decade;
+    }
+
+    private function wasRemoved(TrackSuggestion $suggestion): bool
+    {
+        return $suggestion->provider_id !== null && PlaylistTrackRemoval::query()
+            ->where('playlist_id', $suggestion->playlist_id)
+            ->where('provider', $suggestion->provider)
+            ->where('provider_id', $suggestion->provider_id)
+            ->exists();
     }
 
     private function hasEnoughRequests(TrackSuggestion $suggestion, int $minRequesters, int $trustedMinLevel): bool

@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Models\Track;
 use App\Models\User;
 use App\Notifications\TrackDeleted;
+use App\Services\Playlists\PlaylistTrackService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Cache;
@@ -53,6 +54,10 @@ class ProcessDeletedTrack implements ShouldQueue
                     $moderator->notify(new TrackDeleted($this->track->playlist, $message));
                     Cache::forget($moderator->id.'_unread_notifications');
                 }
+            }
+
+            if ($this->user) {
+                app(PlaylistTrackService::class)->recordRemoval($this->track, $this->user, $artist, $title);
             }
 
             $this->track->answers()->delete();

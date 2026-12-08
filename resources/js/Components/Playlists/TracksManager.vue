@@ -18,7 +18,7 @@ import Sortable from '@/Components/Sortable.vue'
 import ImportPlaylist from './ImportPlaylist.vue'
 import UploadTrack from './UploadTrack.vue'
 import ConfirmModal from '@/Components/ConfirmModal.vue'
-import { useTranslate } from '@/composables/useTranslate'
+import { DOWNVOTE_REASONS, downvoteReasonLabel } from '@/utils/downvoteReasons'
 
 const props = defineProps({
   playlist: {
@@ -45,8 +45,6 @@ const props = defineProps({
 
 const isModerator = computed(() => usePage().props.auth.user.is_public_moderator)
 
-const translate = useTranslate()
-
 const form = useForm({
   search: props.filters.search,
   paginate: props.filters.paginate ?? 10,
@@ -72,18 +70,9 @@ const trackToDelete = ref(null)
 const showClearPlaylistModal = ref(false)
 const clearingPlaylist = ref(false)
 
-const DOWNVOTE_REASON_LABELS = {
-  sound_quality: 'Poor sound quality',
-  difficulty: 'Too difficult',
-  passage_choice: 'Bad passage choice',
-  personal_taste: 'Not my taste',
-  controversial_artist: 'Controversial artist',
-  other: 'Other reason',
-}
-
-const downvoteReasonLabel = (reason) => translate(DOWNVOTE_REASON_LABELS[reason] ?? reason)
-
 // Loading states with TypeScript-like interface
+const formatRemovalDate = (date) => new Date(date).toLocaleDateString()
+
 const loadingStates = ref({
   search: false,
   addTrack: null, // Track ID
@@ -585,12 +574,7 @@ onUnmounted(() => {
 
             <SelectInput v-model="form.downvoteReason" class="w-48 text-xs">
               <option value="">{{ __('All downvote reasons') }}</option>
-              <option value="sound_quality">{{ __('Poor sound quality') }}</option>
-              <option value="difficulty">{{ __('Too difficult') }}</option>
-              <option value="passage_choice">{{ __('Bad passage choice') }}</option>
-              <option value="personal_taste">{{ __('Not my taste') }}</option>
-              <option value="controversial_artist">{{ __('Controversial artist') }}</option>
-              <option value="other">{{ __('Other reason') }}</option>
+              <option v-for="reason in DOWNVOTE_REASONS" :key="reason.value" :value="reason.value">{{ __(reason.label) }}</option>
             </SelectInput>
 
             <button v-if="form.difficulty || form.provider || form.minUpvotes || form.minDownvotes || form.downvoteReason" class="ml-auto px-3 py-1.5 text-sm text-neutral-200 transition-colors hover:text-neutral-100" @click="clearFilters">
@@ -662,6 +646,10 @@ onUnmounted(() => {
                             <div class="flex min-w-0 flex-1 flex-col">
                               <span class="truncate text-sm font-medium text-neutral-200">{{ result.artist_name }}</span>
                               <span class="truncate text-sm text-neutral-200">{{ result.track_name }}</span>
+                              <span v-if="result.removed && !result.added" class="mt-1 inline-flex w-fit items-center gap-1 rounded bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-medium text-amber-200">
+                                <Icon name="exclamation-circle" class="h-3 w-3 shrink-0" />
+                                {{ result.removed.removed_by ? __('Removed by :name on :date', { name: result.removed.removed_by, date: formatRemovalDate(result.removed.removed_at) }) : __('Already removed on :date', { date: formatRemovalDate(result.removed.removed_at) }) }}
+                              </span>
                             </div>
                           </div>
 
@@ -819,7 +807,7 @@ onUnmounted(() => {
                     </div>
                   </div>
                   <div v-if="track.downvote_breakdown && Object.keys(track.downvote_breakdown).length" class="flex max-w-[14rem] flex-wrap justify-center gap-1">
-                    <span v-for="(count, reason) in track.downvote_breakdown" :key="reason" class="rounded bg-red-400/10 px-1.5 py-0.5 text-[10px] font-medium text-red-300"> {{ downvoteReasonLabel(reason) }} ({{ count }}) </span>
+                    <span v-for="(count, reason) in track.downvote_breakdown" :key="reason" class="rounded bg-red-400/10 px-1.5 py-0.5 text-[10px] font-medium text-red-300"> {{ __(downvoteReasonLabel(reason)) }} ({{ count }}) </span>
                   </div>
                 </div>
               </td>

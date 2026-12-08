@@ -853,8 +853,6 @@
     "Track quality find rate": "found by :rate of :players players",
     "Track quality flag low_find_rate": "Almost never found",
     "Track quality flag downvotes": ":reason (:count)",
-    "Track quality reason sound_quality": "Poor sound quality",
-    "Track quality reason passage_choice": "Bad passage choice",
     "Track quality keep": "Keep",
     "Track quality dismissed": "Track kept.",
     "Track quality deleted": "Track deleted.",
@@ -869,5 +867,14 @@
     "Dismiss": "Dismiss",
     "Too many searches, wait a few seconds and try again.": "Too many searches, wait a few seconds and try again.",
     "Search is unavailable for the moment.": "Search is unavailable for the moment.",
-    "Too many answers in a short time, slow down a little": "Too many answers in a short time, slow down a little"
+    "Too many answers in a short time, slow down a little": "Too many answers in a short time, slow down a little",
+    "Error in the answers": "Error in the answers",
+    "Missing answer": "Missing answer",
+    "Off-topic / wrong category": "Off-topic / wrong category",
+    "Tell the moderators what is wrong": "Tell the moderators what is wrong",
+    "No score yet": "No score yet",
+    "Removed by :name on :date": "Removed by :name on :date",
+    "Already removed on :date": "Already removed on :date",
+    "Track suggestion check previously_removed": "Already removed by a moderator",
+    "All time": "All time"
 }

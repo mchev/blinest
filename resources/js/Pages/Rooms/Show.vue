@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, onMounted, onUnmounted, onBeforeUnmount } from 'vue'
-import { usePage, Link, router } from '@inertiajs/vue3'
+import { Deferred, usePage, Link, router } from '@inertiajs/vue3'
 import RoomLayout from '@/Layouts/RoomLayout.vue'
 import Card from '@/Components/Card.vue'
 import Spinner from '@/Components/Spinner.vue'
@@ -17,6 +17,7 @@ import FinishedRoundModal from './partials/FinishedRoundModal.vue'
 import RoundFinalizingOverlay from './partials/RoundFinalizingOverlay.vue'
 import SendSuggestionModal from './partials/SendSuggestionModal.vue'
 import RoomSeoPanel from './partials/RoomSeoPanel.vue'
+import RoomRankings from './partials/RoomRankings.vue'
 import PublisherSlot from '@/Components/PublisherSlot.vue'
 import { useAdsDisabled } from '@/composables/useAdsDisabled'
 
@@ -31,6 +32,10 @@ const props = defineProps({
     default: () => [],
   },
   seo: {
+    type: Object,
+    default: null,
+  },
+  rankings: {
     type: Object,
     default: null,
   },
@@ -474,6 +479,18 @@ const fetchRoundScores = async (roundId) => {
             </div>
           </div>
         </Card>
+
+        <Deferred data="rankings">
+          <template #fallback>
+            <div class="mt-8 grid gap-6 rounded-xl border border-white/10 p-4 md:grid-cols-2" aria-hidden="true">
+              <div v-for="column in 2" :key="column" class="space-y-1.5">
+                <div class="mb-3 h-3 w-32 animate-pulse rounded bg-white/10" />
+                <div v-for="row in 5" :key="row" class="h-10 animate-pulse rounded-lg bg-white/5" />
+              </div>
+            </div>
+          </template>
+          <RoomRankings v-if="rankings" :rankings="rankings" class="mt-8" />
+        </Deferred>
 
         <Card v-if="public_rooms?.length" class="mt-8 hidden md:block">
           <div class="flex flex-col gap-3">

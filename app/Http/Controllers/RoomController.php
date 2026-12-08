@@ -21,6 +21,7 @@ use App\Services\RoomPresenceService;
 use App\Services\Rooms\OfficialRoomRegistry;
 use App\Services\Rooms\RoomContentService;
 use App\Services\Rooms\RoomLandingService;
+use App\Services\Rooms\RoomPageRankingsService;
 use App\Services\Rooms\RoomParticipationService;
 use App\Services\Rooms\RoomPublicStateService;
 use App\Services\Tracks\TrackAnswerCacheService;
@@ -162,6 +163,7 @@ class RoomController extends Controller
 
         return Inertia::render('Rooms/Show', [
             'seo' => $seo,
+            'rankings' => Inertia::defer(fn () => app(RoomPageRankingsService::class)->forRoom($room, $request->user())),
             'room' => [
                 'id' => $room->id,
                 'name' => $room->name,

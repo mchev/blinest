@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\TrackSuggestionKind;
 use App\Enums\TrackSuggestionStatus;
+use App\Jobs\ProcessDeletedTrack;
 use App\Jobs\SendDiscordNotification;
 use App\Models\Category;
 use App\Models\Playlist;
@@ -80,6 +81,44 @@ class TrackSuggestionTest extends TestCase
             $track->answers()->pluck('value', 'answer_type_id')->mapWithKeys(fn ($value, $type) => [(string) $type => $value])->all(),
         );
         Notification::assertSentTo([$firstPlayer, $secondPlayer], TrackSuggestionAccepted::class, fn (TrackSuggestionAccepted $notification) => $notification->suggestion->is($suggestion));
+    }
+
+    public function test_track_a_moderator_removed_is_not_added_back_automatically(): void
+    {
+        Queue::fake([SendDiscordNotification::class]);
+        [$room, $playlist] = $this->createPublicRoom();
+        $this->fakeDeezerTrack(self::DEEZER_ID, 'Daft Punk', 'Harder, Better, Faster, Stronger', 810329, '2001-03-12');
+        $moderator = User::factory()->create();
+        $room->moderators()->attach($moderator->id);
+        $removed = Track::query()->create([
+            'playlist_id' => $playlist->id, 'user_id' => $moderator->id, 'provider' => 'deezer', 'provider_id' => self::DEEZER_ID,
+            'preview_url' => 'deezer://'.self::DEEZER_ID, 'artwork_url' => 'https://example.com/a.jpg',
+        ]);
+        (new ProcessDeletedTrack($removed, $moderator))->handle();
+        $this->assertDatabaseHas('playlist_track_removals', ['playlist_id' => $playlist->id, 'provider_id' => self::DEEZER_ID, 'removed_by' => $moderator->id]);
+
+        $this->actingAs($this->createSuggester())->post(route('rooms.suggestions', $room->id), ['tracks' => [self::DEEZER_ID]]);
+        $this->actingAs($this->createSuggester())->post(route('rooms.suggestions', $room->id), ['tracks' => [self::DEEZER_ID]]);
+
+        $suggestion = TrackSuggestion::query()->sole();
+        $this->assertSame(TrackSuggestionStatus::NeedsReview, $suggestion->status);
+        $this->assertSame([AutoAcceptPolicy::PREVIOUSLY_REMOVED], $suggestion->checks);
+
+        $this->actingAs($moderator)->post(route('moderation.suggestions.accept', $suggestion))->assertSessionHasNoErrors();
+        $this->assertDatabaseMissing('playlist_track_removals', ['playlist_id' => $playlist->id, 'provider_id' => self::DEEZER_ID]);
+    }
+
+    public function test_tracks_removed_automatically_are_not_remembered(): void
+    {
+        [, $playlist] = $this->createPublicRoom();
+        $track = Track::query()->create([
+            'playlist_id' => $playlist->id, 'user_id' => $playlist->user_id, 'provider' => 'deezer', 'provider_id' => '42',
+            'preview_url' => 'deezer://42', 'artwork_url' => 'https://example.com/a.jpg',
+        ]);
+
+        (new ProcessDeletedTrack($track))->handle();
+
+        $this->assertDatabaseCount('playlist_track_removals', 0);
     }
 
     public function test_free_text_is_matched_and_comments_are_kept_for_moderators(): void

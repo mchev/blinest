@@ -1,18 +1,10 @@
 <script setup>
-import { ref } from 'vue'
+import { nextTick, ref } from 'vue'
 import axios from 'axios'
 import Dropdown from '@/Components/Dropdown.vue'
 import Icon from '@/Components/Icon.vue'
 import { applyTrackVotePayload } from '@/composables/useTrackVote'
-
-const DOWNVOTE_REASONS = [
-  { value: 'sound_quality', label: 'Poor sound quality' },
-  { value: 'difficulty', label: 'Too difficult' },
-  { value: 'passage_choice', label: 'Bad passage choice' },
-  { value: 'personal_taste', label: 'Not my taste' },
-  { value: 'controversial_artist', label: 'Controversial artist' },
-  { value: 'other', label: 'Other reason' },
-]
+import { DOWNVOTE_COMMENT_MAX_LENGTH, DOWNVOTE_REASONS } from '@/utils/downvoteReasons'
 
 const props = defineProps({
   track: {
@@ -30,6 +22,10 @@ const props = defineProps({
 })
 
 const submitting = ref(false)
+const commentReason = ref(null)
+const comment = ref('')
+const commentInput = ref(null)
+const error = ref(null)
 
 const postDownvote = async (payload) => {
   if (!props.roomId || submitting.value) {
@@ -37,12 +33,15 @@ const postDownvote = async (payload) => {
   }
 
   submitting.value = true
+  error.value = null
 
   try {
     const { data } = await axios.post(`/rooms/${props.roomId}/tracks/${props.track.id}/downvote`, payload)
     applyTrackVotePayload(props.track, data)
-  } catch (error) {
-    console.error('Error downvoting track:', error)
+    resetComment()
+  } catch (requestError) {
+    error.value = requestError.response?.data?.message ?? null
+    console.error('Error downvoting track:', requestError)
   } finally {
     submitting.value = false
   }
@@ -54,13 +53,33 @@ const handleTriggerClick = () => {
   }
 }
 
-const handleReasonClick = (reason) => {
-  postDownvote({ reason })
+const handleReasonClick = async (reason) => {
+  if (!reason.requiresComment) {
+    postDownvote({ reason: reason.value })
+
+    return
+  }
+
+  commentReason.value = reason.value
+  await nextTick()
+  commentInput.value?.focus()
+}
+
+const submitComment = () => {
+  if (comment.value.trim()) {
+    postDownvote({ reason: commentReason.value, comment: comment.value.trim() })
+  }
+}
+
+const resetComment = () => {
+  commentReason.value = null
+  comment.value = ''
+  error.value = null
 }
 </script>
 
 <template>
-  <Dropdown v-if="!track.user_voted_down" placement="top-end" :overlay="false" class="room-track-vote-dropdown">
+  <Dropdown v-if="!track.user_voted_down" placement="top-end" :overlay="false" :auto-close="false" class="room-track-vote-dropdown" @closed="resetComment">
     <template #default>
       <button type="button" class="room-track-vote room-track-vote--down" :title="__('Downvote this track')" :aria-label="__('Downvote this track')" :aria-pressed="false" :aria-haspopup="true" :disabled="submitting">
         <span class="room-track-vote__icon" aria-hidden="true">
@@ -72,9 +91,18 @@ const handleReasonClick = (reason) => {
     <template #dropdown>
       <div class="room-downvote-menu">
         <p class="room-downvote-menu__title">{{ __('Why are you downvoting?') }}</p>
-        <ul class="room-downvote-menu__list" role="menu">
+        <form v-if="commentReason" class="space-y-2 p-3" @submit.prevent="submitComment">
+          <label :for="`downvote-comment-${track.id}-${variant}`" class="block text-xs text-white/70">{{ __('Tell the moderators what is wrong') }}</label>
+          <textarea :id="`downvote-comment-${track.id}-${variant}`" ref="commentInput" v-model="comment" rows="3" :maxlength="DOWNVOTE_COMMENT_MAX_LENGTH" class="form-textarea w-full resize-none px-2 text-sm" @keydown.enter.exact.prevent="submitComment" />
+          <p v-if="error" class="text-xs text-red-300">{{ error }}</p>
+          <div class="flex items-center justify-between gap-2">
+            <button type="button" class="text-xs text-white/60 hover:text-white" @click="resetComment">{{ __('Back') }}</button>
+            <button type="submit" class="btn-primary btn-sm" :disabled="submitting || !comment.trim()">{{ __('Send') }}</button>
+          </div>
+        </form>
+        <ul v-else class="room-downvote-menu__list" role="menu">
           <li v-for="reason in DOWNVOTE_REASONS" :key="reason.value" role="none">
-            <button type="button" class="room-downvote-menu__option" role="menuitem" :disabled="submitting" @click="handleReasonClick(reason.value)">
+            <button type="button" class="room-downvote-menu__option" role="menuitem" :disabled="submitting" @click="handleReasonClick(reason)">
               {{ __(reason.label) }}
             </button>
           </li>

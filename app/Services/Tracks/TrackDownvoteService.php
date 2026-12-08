@@ -11,9 +11,9 @@ use Illuminate\Validation\ValidationException;
 
 class TrackDownvoteService
 {
-    public function apply(User $user, Track $track, ?TrackDownvoteReason $reason): void
+    public function apply(User $user, Track $track, ?TrackDownvoteReason $reason, ?string $comment = null): void
     {
-        DB::transaction(function () use ($user, $track, $reason): void {
+        DB::transaction(function () use ($user, $track, $reason, $comment): void {
             if ($user->hasDownvoted($track)) {
                 if ($reason === null) {
                     $user->cancelVote($track);
@@ -25,7 +25,7 @@ class TrackDownvoteService
                     ->where('user_id', $user->getKey())
                     ->whereMorphedTo('votable', $track)
                     ->where('votes', -1)
-                    ->update(['downvote_reason' => $reason]);
+                    ->update(['downvote_reason' => $reason, 'downvote_comment' => $comment]);
 
                 return;
             }
@@ -44,6 +44,7 @@ class TrackDownvoteService
             $vote->user_id = $user->getKey();
             $vote->votes = -1;
             $vote->downvote_reason = $reason;
+            $vote->downvote_comment = $comment;
             $track->votes()->save($vote);
         });
     }

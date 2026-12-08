@@ -4,6 +4,7 @@ namespace App\Services\Playlists;
 
 use App\Jobs\SendDiscordNotification;
 use App\Models\Playlist;
+use App\Models\PlaylistTrackRemoval;
 use App\Models\Track;
 use App\Models\User;
 use App\Services\Tracks\TrackTitleCleaner;
@@ -56,6 +57,13 @@ class PlaylistTrackService
             $track->answers()->updateOrCreate(['answer_type_id' => self::ARTIST_ANSWER_TYPE], ['value' => $artist]);
             $track->answers()->updateOrCreate(['answer_type_id' => self::TITLE_ANSWER_TYPE], ['value' => $title]);
 
+            // Added back on purpose: the removal no longer needs a reminder.
+            PlaylistTrackRemoval::query()
+                ->where('playlist_id', $playlist->id)
+                ->where('provider', $data['provider'])
+                ->where('provider_id', $data['provider_id'])
+                ->delete();
+
             return $track;
         });
 
@@ -63,6 +71,40 @@ class PlaylistTrackService
         $this->forgetCaches($playlist);
 
         return $track;
+    }
+
+    /**
+     * Remembers a track a moderator removed by hand, so the next person adding it gets a reminder.
+     */
+    public function recordRemoval(Track $track, User $removedBy, ?string $artist, ?string $title): void
+    {
+        PlaylistTrackRemoval::query()->updateOrCreate(
+            ['playlist_id' => $track->playlist_id, 'provider' => $track->provider, 'provider_id' => (string) $track->provider_id],
+            ['artist_name' => $artist, 'track_name' => $title, 'removed_by' => $removedBy->id],
+        );
+    }
+
+    /**
+     * @param  list<string>  $providerIds
+     * @return array<string, array{removed_by: string|null, removed_at: string}> provider id => removal
+     */
+    public function removals(Playlist $playlist, string $provider, array $providerIds): array
+    {
+        if ($providerIds === []) {
+            return [];
+        }
+
+        return PlaylistTrackRemoval::query()
+            ->with('remover:id,name')
+            ->where('playlist_id', $playlist->id)
+            ->where('provider', $provider)
+            ->whereIn('provider_id', $providerIds)
+            ->get()
+            ->mapWithKeys(fn (PlaylistTrackRemoval $removal) => [$removal->provider_id => [
+                'removed_by' => $removal->remover?->name,
+                'removed_at' => $removal->updated_at->toDateString(),
+            ]])
+            ->all();
     }
 
     public function forgetCaches(Playlist $playlist): void

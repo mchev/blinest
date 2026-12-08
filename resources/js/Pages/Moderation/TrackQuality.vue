@@ -4,6 +4,7 @@ import { router, usePage } from '@inertiajs/vue3'
 import Layout from './Layout.vue'
 import Pagination from '@/Components/Pagination.vue'
 import { useTranslate } from '@/composables/useTranslate'
+import { downvoteReasonLabel } from '@/utils/downvoteReasons'
 
 defineProps({
   tracks: { type: Object, required: true },
@@ -60,10 +61,15 @@ const percent = (value) => `${Math.round(value * 100)}%`
             </p>
             <div class="flex flex-wrap gap-2 text-xs">
               <span v-for="(value, flag) in track.flags" :key="flag" class="rounded-full border border-amber-500/30 px-2 py-0.5 text-amber-300">
-                {{ flag === 'low_find_rate' ? __('Track quality flag low_find_rate') : __('Track quality flag downvotes', { reason: __('Track quality reason ' + flag), count: value }) }}
+                {{ flag === 'low_find_rate' ? __('Track quality flag low_find_rate') : __('Track quality flag downvotes', { reason: __(downvoteReasonLabel(flag)), count: value }) }}
               </span>
               <a v-if="track.track_url" :href="track.track_url" target="_blank" rel="noopener" class="text-brand-secondary hover:underline">{{ __('Listen') }} ↗</a>
             </div>
+            <ul v-if="track.comments?.length" class="mt-2 space-y-1">
+              <li v-for="(entry, index) in track.comments" :key="index" class="rounded-md border-l-2 border-amber-400/50 bg-white/5 px-2 py-1 text-xs text-white/80">
+                <span class="font-semibold text-amber-200">{{ __(downvoteReasonLabel(entry.reason)) }} :</span> {{ entry.comment }}
+              </li>
+            </ul>
           </div>
           <div class="flex shrink-0 gap-2">
             <button type="button" class="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-white/75 hover:text-white" :disabled="processingId === track.id" @click="dismiss(track)">{{ __('Track quality keep') }}</button>

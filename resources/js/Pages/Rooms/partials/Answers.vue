@@ -6,6 +6,7 @@ import Card from '@/Components/Card.vue'
 import Icon from '@/Components/Icon.vue'
 import AnswerCardMobile from './AnswerCardMobile.vue'
 import AnswerCardDesktop from './AnswerCardDesktop.vue'
+import { fetchRoundVotes } from '@/composables/useTrackVote'
 
 const props = defineProps({
   users: Array,
@@ -33,6 +34,30 @@ const props = defineProps({
 
 const user = usePage().props.auth.user
 const tracks = ref([])
+/** The player's own votes on this round's tracks ({ trackId: 1 | -1 }): TrackEnded is broadcast without them. */
+let roundVotes = {}
+
+const loadRoundVotes = async (roundId) => {
+  roundVotes = {}
+
+  if (!roundId || !user) {
+    return
+  }
+
+  roundVotes = await fetchRoundVotes(roundId)
+  tracks.value.forEach(applyOwnVote)
+}
+
+const applyOwnVote = (track) => {
+  const vote = roundVotes[track.id]
+
+  if (vote !== undefined) {
+    track.user_voted_up = vote === 1
+    track.user_voted_down = vote === -1
+  }
+}
+
+watch(() => props.round?.id, loadRoundVotes, { immediate: true })
 let playlistChannel = null
 
 const progressPercentage = computed(() => {
@@ -73,7 +98,10 @@ onMounted(() => {
       tracks.value = []
     })
     .listen('TrackEnded', (e) => {
-      tracks.value.unshift(e.track)
+      if (e.track) {
+        applyOwnVote(e.track)
+        tracks.value.unshift(e.track)
+      }
     })
     .listen('TrackVoted', (e) => {
       const index = tracks.value.findIndex((x) => x.id === e.track.id)

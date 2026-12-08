@@ -8,8 +8,11 @@ use App\Models\Team;
 use App\Models\TotalScore;
 use App\Models\User;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 class RoomLeaderboardService
 {
@@ -62,6 +65,11 @@ class RoomLeaderboardService
                 return [
                     'user_id' => $user->id,
                     'total' => round((float) $total, 1),
+                    'rank' => $this->countAhead(
+                        RoundStanding::query()->where('room_id', $room->id)->where('created_at', '>=', now()->subDays(7))->groupBy('user_id'),
+                        'SUM(total_score)',
+                        (float) $total,
+                    ) + 1,
                 ];
             }),
             'lifetime' => $this->resolveUserPeriodScore($leaderboards['lifetime'], $user->id, function () use ($room, $user): ?array {
@@ -78,12 +86,30 @@ class RoomLeaderboardService
                 return [
                     'user_id' => $user->id,
                     'total' => round((float) $total, 1),
+                    'rank' => $this->countAhead(
+                        TotalScore::query()->byUsers()->where('room_id', $room->id)->groupBy('totalscorable_id'),
+                        'SUM(score)',
+                        (float) $total,
+                    ) + 1,
                 ];
             }),
             'team' => $user->team_id
                 ? $this->resolveTeamScore($room, $user->team_id, $leaderboards['teams'])
                 : null,
         ];
+    }
+
+    /**
+     * Players outside the top list: how many have a higher total.
+     *
+     * @param  Builder<Model>  $groupedTotals
+     */
+    private function countAhead(Builder $groupedTotals, string $totalExpression, float $total): int
+    {
+        return DB::query()
+            // Subtracting makes SQLite compare numbers even though PDO binds the float as a string.
+            ->fromSub($groupedTotals->selectRaw('1')->havingRaw("ROUND({$totalExpression}, 1) - ? > 0", [round($total, 1)]), 'ahead')
+            ->count();
     }
 
     public function forgetCache(Room $room): void

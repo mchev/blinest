@@ -8,10 +8,12 @@ use App\Events\UserHasFoundAllTheAnswers;
 use App\Models\Round;
 use App\Models\Score;
 use App\Models\Track;
-use App\Models\TrackAnswer;
+use App\Models\Vote;
+use App\Services\Answers\AnswerMatcher;
 use App\Services\Rooms\RoomParticipationService;
 use App\Services\RoundScoreService;
 use App\Services\Tracks\TrackAnswerCacheService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -140,21 +142,16 @@ class RoundController extends Controller
 
         $remainingAnswers = $trackAnswers->whereNotIn('id', $alreadyFoundAnswersIds)->all();
 
+        $matcher = app(AnswerMatcher::class);
+
         foreach ($remainingAnswers as $answer) {
-            $candidateLines = $this->candidateLinesForTrackAnswer($answer);
-            $lineComplete = false;
-            $lineAlmost = false;
-
-            foreach ($candidateLines as $rawLine) {
-                $match = $this->evaluateMatchForAnswerLine($sanitized, $userWords, $rawLine);
-                if ($match['complete']) {
-                    $lineComplete = true;
-
-                    break;
-                }
-                if ($match['almost']) {
-                    $lineAlmost = true;
-                }
+            if ($matcher->needsContext($answer)) {
+                $lineComplete = $matcher->guessContainsContext($sanitized, $answer, $trackAnswers);
+                $lineAlmost = false;
+            } else {
+                $match = $matcher->evaluate($sanitized, $userWords, $answer);
+                $lineComplete = $match['complete'];
+                $lineAlmost = $match['almost'];
             }
 
             $score = 0;
@@ -339,139 +336,21 @@ class RoundController extends Controller
     }
 
     /**
-     * @return list<string>
+     * The player's votes on this round's tracks: the TrackEnded broadcast is the same for everyone and cannot carry them.
      */
-    private function candidateLinesForTrackAnswer(TrackAnswer $answer): array
+    public function votes(Request $request, Round $round): JsonResponse
     {
-        $lines = [trim((string) $answer->value)];
-        $aliases = is_array($answer->aliases) ? $answer->aliases : [];
+        $this->ensureRoundParticipant($round);
 
-        foreach ($aliases as $alias) {
-            if (! is_string($alias)) {
-                continue;
-            }
-            $trimmed = trim($alias);
-            if ($trimmed !== '') {
-                $lines[] = $trimmed;
-            }
-        }
+        $trackIds = array_map('intval', array_values((array) ($round->tracks ?? [])));
 
-        $seen = [];
-        $unique = [];
+        $votes = Vote::query()
+            ->where('user_id', $request->user()->id)
+            ->where('votable_type', (new Track)->getMorphClass())
+            ->whereIn('votable_id', $trackIds)
+            ->pluck('votes', 'votable_id')
+            ->map(fn ($vote) => (int) $vote <=> 0);
 
-        foreach ($lines as $line) {
-            $key = mb_strtolower($line);
-            if (isset($seen[$key])) {
-                continue;
-            }
-            $seen[$key] = true;
-            $unique[] = $line;
-        }
-
-        return $unique;
-    }
-
-    /**
-     * @return array{complete: bool, almost: bool}
-     */
-    private function evaluateMatchForAnswerLine(string $sanitized, array $userWords, string $rawLine): array
-    {
-        $trimmedRaw = trim($rawLine);
-        $value = sanitizeString($trimmedRaw);
-
-        // Value is only inside parentheses (stripped by sanitizeString) — e.g. 0pt "Featuring"
-        // hints. Historically any single letter matched via levenshtein(sanitized, '') < 3.
-        if ($value === '' && $trimmedRaw !== '') {
-            return [
-                'complete' => $sanitized !== '' || $userWords !== [],
-                'almost' => false,
-            ];
-        }
-
-        if ($value === '') {
-            return ['complete' => false, 'almost' => false];
-        }
-
-        $answerWords = array_values(array_unique(array_filter(explode(' ', $value), fn ($w) => $w !== '')));
-
-        if ($answerWords === []) {
-            return ['complete' => false, 'almost' => false];
-        }
-
-        $goodWords = [];
-
-        if ($sanitized === $value) {
-            $goodWords = $answerWords;
-        } elseif (levenshtein($sanitized, $value) < 3) {
-            $canAcceptLevenshtein = true;
-
-            foreach ($answerWords as $word) {
-                if (is_numeric($word)) {
-                    $wordFound = false;
-                    foreach ($userWords as $userWord) {
-                        if (is_numeric($userWord)) {
-                            $userWordNormalized = (string) $userWord;
-                            $wordNormalized = (string) $word;
-                            if ($userWordNormalized === $wordNormalized) {
-                                $wordFound = true;
-
-                                break;
-                            }
-                        }
-                    }
-                    if (! $wordFound) {
-                        $canAcceptLevenshtein = false;
-
-                        break;
-                    }
-                }
-            }
-
-            if ($canAcceptLevenshtein) {
-                $goodWords = $answerWords;
-            } else {
-                foreach ($answerWords as $word) {
-                    foreach ($userWords as $userWord) {
-                        if (is_numeric($userWord) && is_numeric($word)) {
-                            $userWordNormalized = (string) $userWord;
-                            $wordNormalized = (string) $word;
-                            if ($userWordNormalized === $wordNormalized) {
-                                $goodWords[] = $word;
-                            }
-                        } elseif (strlen($userWord) < 5) {
-                            if ($userWord === $word) {
-                                $goodWords[] = $word;
-                            }
-                        } elseif (levenshtein($userWord, $word) < 1.55) {
-                            $goodWords[] = $word;
-                        }
-                    }
-                }
-            }
-        } else {
-            foreach ($answerWords as $word) {
-                foreach ($userWords as $userWord) {
-                    if (is_numeric($userWord) && is_numeric($word)) {
-                        $userWordNormalized = (string) $userWord;
-                        $wordNormalized = (string) $word;
-                        if ($userWordNormalized === $wordNormalized) {
-                            $goodWords[] = $word;
-                        }
-                    } elseif (strlen($userWord) < 5) {
-                        if ($userWord === $word) {
-                            $goodWords[] = $word;
-                        }
-                    } elseif (levenshtein($userWord, $word) < 1.55) {
-                        $goodWords[] = $word;
-                    }
-                }
-            }
-        }
-
-        $goodWords = array_unique($goodWords);
-        $complete = count($answerWords) === count($goodWords);
-        $almost = ! $complete && count($goodWords) >= (count($answerWords) / 2);
-
-        return ['complete' => $complete, 'almost' => $almost];
+        return response()->json(['votes' => (object) $votes->all()]);
     }
 }

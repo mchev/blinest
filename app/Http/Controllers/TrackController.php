@@ -61,22 +61,35 @@ class TrackController extends Controller
                 Request::get('providers')
             );
 
+            $results = collect($searchResponse['results']);
+            $addedIds = $playlist->tracks()
+                ->whereIn('provider_id', $results->pluck('provider_id')->map(fn ($id) => (string) $id)->all())
+                ->pluck('id', 'provider_id');
+            $removals = [];
+
+            foreach ($results->groupBy('provider') as $provider => $tracks) {
+                $providerIds = $tracks->pluck('provider_id')->map(fn ($id) => (string) $id)->all();
+
+                foreach (app(PlaylistTrackService::class)->removals($playlist, $provider, $providerIds) as $providerId => $removal) {
+                    $removals["{$provider}:{$providerId}"] = $removal;
+                }
+            }
+
             return response()->json([
                 'filters' => Request::only('term', 'providers'),
-                'tracks' => collect($searchResponse['results'])->map(function ($track) use ($playlist) {
-                    return [
-                        'provider' => $track['provider'],
-                        'provider_id' => $track['provider_id'],
-                        'provider_url' => $track['provider_url'],
-                        'provider_popularity' => $track['provider_popularity'],
-                        'artist_name' => $track['artist_name'],
-                        'track_name' => $track['track_name'],
-                        'album_name' => $track['album_name'],
-                        'preview_url' => $track['preview_url'],
-                        'artwork_url' => $track['artwork_url'],
-                        'added' => $playlist->hasProviderTrack($track['provider_id'])->select('id')->first(),
-                    ];
-                }),
+                'tracks' => $results->map(fn ($track) => [
+                    'provider' => $track['provider'],
+                    'provider_id' => $track['provider_id'],
+                    'provider_url' => $track['provider_url'],
+                    'provider_popularity' => $track['provider_popularity'],
+                    'artist_name' => $track['artist_name'],
+                    'track_name' => $track['track_name'],
+                    'album_name' => $track['album_name'],
+                    'preview_url' => $track['preview_url'],
+                    'artwork_url' => $track['artwork_url'],
+                    'added' => isset($addedIds[(string) $track['provider_id']]) ? ['id' => $addedIds[(string) $track['provider_id']]] : null,
+                    'removed' => $removals["{$track['provider']}:{$track['provider_id']}"] ?? null,
+                ]),
                 'errors' => $searchResponse['errors'],
             ]);
         }
@@ -210,7 +223,7 @@ class TrackController extends Controller
     public function downvote(DownvoteTrackRequest $request, Room $room, Track $track, TrackDownvoteService $downvotes, TrackVotePayloadService $votePayload)
     {
         $user = $request->user();
-        $downvotes->apply($user, $track, $request->reason());
+        $downvotes->apply($user, $track, $request->reason(), $request->comment());
         broadcast(new TrackVoted($room, $track->fresh()));
 
         UpdateUserLevel::dispatch(

@@ -1599,8 +1599,6 @@
     "Track quality find rate": "trouvée par :rate des :players joueurs",
     "Track quality flag low_find_rate": "Presque jamais trouvée",
     "Track quality flag downvotes": ":reason (:count)",
-    "Track quality reason sound_quality": "Son de mauvaise qualité",
-    "Track quality reason passage_choice": "Mauvais passage",
     "Track quality keep": "Conserver",
     "Track quality dismissed": "Piste conservée.",
     "Track quality deleted": "Piste supprimée.",
@@ -1615,5 +1613,14 @@
     "Dismiss": "Masquer",
     "Too many searches, wait a few seconds and try again.": "Trop de recherches, patiente quelques secondes et réessaie.",
     "Search is unavailable for the moment.": "La recherche est indisponible pour le moment.",
-    "Too many answers in a short time, slow down a little": "Trop de réponses d'un coup, ralentis un peu"
+    "Too many answers in a short time, slow down a little": "Trop de réponses d'un coup, ralentis un peu",
+    "Error in the answers": "Erreur dans les réponses",
+    "Missing answer": "Réponse manquante",
+    "Off-topic / wrong category": "Hors sujet / hors catégorie",
+    "Tell the moderators what is wrong": "Explique aux modérateurs ce qui ne va pas",
+    "No score yet": "Pas encore de score",
+    "Removed by :name on :date": "Supprimée par :name le :date",
+    "Already removed on :date": "Déjà supprimée le :date",
+    "Track suggestion check previously_removed": "Déjà supprimée par un modérateur",
+    "All time": "Depuis toujours"
 }

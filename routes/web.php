@@ -87,6 +87,8 @@ Route::middleware(['auth'])->group(function () {
         ->name('rounds.tracks.listened');
     Route::get('rounds/{round}/scores', [RoundController::class, 'scores'])
         ->name('rounds.scores');
+    Route::get('rounds/{round}/votes', [RoundController::class, 'votes'])
+        ->name('rounds.votes');
 });
 
 Route::middleware(['auth', 'logout.banned', 'not.guest'])->group(function () {

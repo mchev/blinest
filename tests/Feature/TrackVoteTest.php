@@ -6,15 +6,18 @@ use App\Enums\TrackDownvoteReason;
 use App\Models\Category;
 use App\Models\Playlist;
 use App\Models\Room;
+use App\Models\Round;
 use App\Models\Track;
 use App\Models\User;
 use App\Models\Vote;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
+use Tests\Concerns\GrantsRoomParticipation;
 use Tests\TestCase;
 
 class TrackVoteTest extends TestCase
 {
+    use GrantsRoomParticipation;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -129,6 +132,26 @@ class TrackVoteTest extends TestCase
         ]);
     }
 
+    public function test_other_reason_requires_a_comment_and_stores_it(): void
+    {
+        [$user, $room, $track] = $this->createRoomWithTrack();
+
+        $this->actingAs($user)
+            ->postJson($this->downvoteUrl($room, $track), ['reason' => TrackDownvoteReason::Other->value])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('comment');
+
+        $this->actingAs($user)
+            ->postJson($this->downvoteUrl($room, $track), ['reason' => TrackDownvoteReason::Other->value, 'comment' => '  Wrong artist in the answers  '])
+            ->assertSuccessful();
+
+        $this->assertDatabaseHas('votes', [
+            'votable_id' => $track->id,
+            'downvote_reason' => TrackDownvoteReason::Other->value,
+            'downvote_comment' => 'Wrong artist in the answers',
+        ]);
+    }
+
     public function test_downvote_requires_reason_when_not_already_downvoted(): void
     {
         [$user, $room, $track] = $this->createRoomWithTrack();
@@ -152,7 +175,7 @@ class TrackVoteTest extends TestCase
 
         $this->actingAs($user)
             ->post($this->downvoteUrl($room, $track), [
-                'reason' => TrackDownvoteReason::Other->value,
+                'reason' => TrackDownvoteReason::PassageChoice->value,
             ])
             ->assertSuccessful()
             ->assertJson([
@@ -167,7 +190,7 @@ class TrackVoteTest extends TestCase
             'user_id' => $user->id,
             'votable_id' => $track->id,
             'votes' => -1,
-            'downvote_reason' => TrackDownvoteReason::Other->value,
+            'downvote_reason' => TrackDownvoteReason::PassageChoice->value,
         ]);
     }
 
@@ -296,6 +319,26 @@ class TrackVoteTest extends TestCase
     /**
      * @return array{0: User, 1: Room, 2: Track}
      */
+    public function test_round_votes_return_the_players_earlier_votes_on_the_round_tracks(): void
+    {
+        [$user, $room, $track] = $this->createRoomWithTrack();
+        $downvoted = $track->replicate()->fill(['provider_id' => 'other-track']);
+        $downvoted->save();
+        $notInRound = $track->replicate()->fill(['provider_id' => 'not-in-round']);
+        $notInRound->save();
+
+        $this->actingAs($user)->post($this->upvoteUrl($room, $track))->assertSuccessful();
+        $this->actingAs($user)->post($this->downvoteUrl($room, $downvoted), ['reason' => TrackDownvoteReason::SoundQuality->value])->assertSuccessful();
+        $this->actingAs($user)->post($this->upvoteUrl($room, $notInRound))->assertSuccessful();
+
+        $round = Round::query()->create(['room_id' => $room->id, 'is_playing' => true, 'current' => 1, 'tracks' => [$track->id, $downvoted->id]]);
+        $this->grantRoomParticipation($room, $user);
+
+        $this->getJson(route('rounds.votes', $round))
+            ->assertOk()
+            ->assertExactJson(['votes' => [(string) $track->id => 1, (string) $downvoted->id => -1]]);
+    }
+
     private function createRoomWithTrack(): array
     {
         $user = User::factory()->create(['email_verified_at' => now()]);
