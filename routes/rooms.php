@@ -5,6 +5,7 @@ use App\Http\Controllers\RoomController;
 use App\Http\Controllers\RoomMessageController;
 use App\Http\Controllers\RoomModeratorController;
 use App\Http\Controllers\RoomPlaylistController;
+use App\Http\Controllers\RoomTrackSuggestionController;
 
 // Join & presence — accessible aux guests (authentifiés)
 Route::middleware(['auth'])->group(function () {
@@ -67,8 +68,13 @@ Route::middleware(['auth', 'logout.banned', 'not.guest'])->group(function () {
     Route::post('rooms/{room}/alert', [RoomController::class, 'alert'])
         ->name('rooms.alert');
 
-    Route::post('rooms/{room}/suggestion', [RoomController::class, 'sendSuggestion'])
-        ->name('rooms.suggestions');
+    Route::post('rooms/{room}/suggestion', [RoomTrackSuggestionController::class, 'store'])
+        ->name('rooms.suggestions')
+        ->middleware('throttle:6,1');
+
+    Route::get('rooms/{room}/suggestion/search', [RoomTrackSuggestionController::class, 'search'])
+        ->name('rooms.suggestions.search')
+        ->middleware('throttle:30,1');
 
     // Changing route order because of room/slug
     Route::get('create/room', [RoomController::class, 'create'])
@@ -88,8 +94,4 @@ Route::middleware(['auth', 'logout.banned', 'not.guest'])->group(function () {
     // Controls
     Route::post('rooms/{room}/start', [RoomController::class, 'start'])
         ->name('rounds.start');
-
-    // Search existing tracks in room playlists
-    Route::post('rooms/{room}/search/tracks', [RoomController::class, 'searchTracks'])
-        ->name('rooms.search.tracks');
 });

@@ -33,6 +33,8 @@ class ProcessRoundFinalization implements ShouldQueue
 
             $this->round->refresh()->load('room');
 
+            RecordRoundTrackStats::dispatch($this->round->id);
+
             foreach ($result->eloUpdates as $update) {
                 broadcast(new UserEloUpdated($update['user'], $this->round->room, $update['elo']));
             }

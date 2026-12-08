@@ -6,6 +6,8 @@ use App\Http\Controllers\Moderation\BannedUserController;
 use App\Http\Controllers\Moderation\DashboardController;
 use App\Http\Controllers\Moderation\LocalTrackController as ModerationLocalTrackController;
 use App\Http\Controllers\Moderation\ModeratorController;
+use App\Http\Controllers\Moderation\TrackQualityController;
+use App\Http\Controllers\Moderation\TrackSuggestionController as ModerationTrackSuggestionController;
 use App\Http\Controllers\Moderation\TrashedMessageController;
 use App\Http\Controllers\Moderation\UserManagementController;
 use App\Http\Controllers\PlaylistController;
@@ -269,6 +271,19 @@ Route::middleware(['auth', 'verified', 'auth.moderator'])->prefix('moderation')-
     Route::get('/tracks', [ModerationLocalTrackController::class, 'index'])->name('tracks.index')->withHead(title: 'Gestionnaire de pistes');
     Route::delete('/tracks/{localTrack}', [ModerationLocalTrackController::class, 'destroy'])->name('tracks.destroy');
     Route::put('/tracks/{localTrack}', [ModerationLocalTrackController::class, 'update'])->name('tracks.update');
+
+    // Track suggestions
+    Route::get('/suggestions', [ModerationTrackSuggestionController::class, 'index'])->name('suggestions.index')->withHead(title: 'Suggestions de titres');
+    Route::get('/suggestions/search', [ModerationTrackSuggestionController::class, 'search'])->name('suggestions.search')->middleware('throttle:30,1');
+    Route::post('/suggestions/{suggestion}/accept', [ModerationTrackSuggestionController::class, 'accept'])->name('suggestions.accept');
+    Route::post('/suggestions/{suggestion}/reject', [ModerationTrackSuggestionController::class, 'reject'])->name('suggestions.reject');
+    Route::post('/suggestions/{suggestion}/archive', [ModerationTrackSuggestionController::class, 'archive'])->name('suggestions.archive');
+    Route::post('/suggestions/{suggestion}/rematch', [ModerationTrackSuggestionController::class, 'rematch'])->name('suggestions.rematch');
+
+    // Track quality (downvotes, find rate)
+    Route::get('/track-quality', [TrackQualityController::class, 'index'])->name('track-quality.index')->withHead(title: 'Pistes signalées');
+    Route::post('/track-quality/{track}/dismiss', [TrackQualityController::class, 'dismiss'])->name('track-quality.dismiss');
+    Route::delete('/track-quality/{track}', [TrackQualityController::class, 'destroy'])->name('track-quality.destroy');
 
     // Moderators management (admin only)
     Route::middleware('auth.administrator')->group(function () {

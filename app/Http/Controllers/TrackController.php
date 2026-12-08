@@ -5,13 +5,13 @@ namespace App\Http\Controllers;
 use App\Events\TrackVoted;
 use App\Http\Requests\DownvoteTrackRequest;
 use App\Jobs\ProcessDeletedTrack;
-use App\Jobs\SendDiscordNotification;
 use App\Jobs\UpdateUserLevel;
 use App\Models\Playlist;
 use App\Models\Room;
 use App\Models\Track;
 use App\Rules\AudioDuration;
 use App\Services\MusicProvidersService as MusicProviders;
+use App\Services\Playlists\PlaylistTrackService;
 use App\Services\Tracks\TrackDownvoteService;
 use App\Services\Tracks\TrackUpvoteService;
 use App\Services\Tracks\TrackVotePayloadService;
@@ -102,54 +102,11 @@ class TrackController extends Controller
                 'artwork_url' => ['required', 'max:255'],
             ]);
 
-            // TRACK
-            $track = $playlist->tracks()->firstOrNew([
-                'provider' => Request::get('provider'),
-                'provider_id' => Request::get('provider_id'),
-            ]);
-
-            $isNewTrack = ! $track->exists;
-
-            $track->fill([
-                'provider_url' => Request::get('provider_url'),
-                'preview_url' => Request::get('preview_url'),
-                'artwork_url' => Request::get('artwork_url'),
-            ]);
-
-            if ($isNewTrack) {
-                $track->user_id = Auth::id();
-            }
-
-            $track->save();
-
-            // ANSWERS
-            $track->answers()->updateOrCreate(
-                ['answer_type_id' => 1], // Artist
-                ['value' => Request::get('artist_name')]
+            app(PlaylistTrackService::class)->add(
+                $playlist,
+                Request::only(['provider', 'provider_id', 'provider_url', 'preview_url', 'artwork_url', 'artist_name', 'track_name']),
+                Auth::user(),
             );
-            $track->answers()->updateOrCreate(
-                ['answer_type_id' => 2], // Title
-                ['value' => Request::get('track_name')]
-            );
-
-            foreach ($playlist->rooms()->isPublic()->get() as $room) {
-                if ($room->discord_webhook_url) {
-                    SendDiscordNotification::dispatch(
-                        $room,
-                        'Le titre '.$track->answers()->where('answer_type_id', 2)->first()?->value.' de '.$track->answers()->where('answer_type_id', 1)->first()?->value.' a été ajouté par '.auth()->user()->name.'.',
-                        'success'
-                    );
-                }
-            }
-
-            // Invalidate cache
-            Cache::forget('playlist_total_tracks_'.$playlist->id);
-            Cache::forget('playlist_difficulties_'.$playlist->id);
-
-            // Invalidate tracks_count cache for all rooms using this playlist
-            foreach ($playlist->rooms()->pluck('id') as $roomId) {
-                Cache::forget("room_{$roomId}_tracks_count");
-            }
 
             return Redirect::back()->with('success', __('Track added'));
         }
@@ -171,6 +128,7 @@ class TrackController extends Controller
             $updateData = [];
             if (Request::has('dificulty')) {
                 $updateData['dificulty'] = Request::get('dificulty');
+                $updateData['difficulty_manual'] = true;
             }
             if (Request::has('hint')) {
                 $updateData['hint'] = Request::get('hint');

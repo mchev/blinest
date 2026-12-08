@@ -12,7 +12,6 @@ use App\Models\Room;
 use App\Models\Track;
 use App\Models\User;
 use App\Notifications\NewRoomAlert;
-use App\Notifications\NewSuggestion;
 use App\Rules\Reserved;
 use App\Seo\RoomHead;
 use App\Seo\SeoLandingHtml;
@@ -169,6 +168,7 @@ class RoomController extends Controller
                 'photo' => $room->photo,
                 'slug' => $room->slug,
                 'url' => url('/rooms/'.$room->slug),
+                'is_public' => (bool) $room->is_public,
                 'is_playing' => $room->is_playing,
                 'track_duration' => $room->track_duration,
                 'tracks_by_round' => $room->tracks_by_round,
@@ -552,32 +552,5 @@ class RoomController extends Controller
         }
 
         return redirect()->back();
-    }
-
-    public function sendSuggestion(Request $request, Room $room)
-    {
-        $this->authorize('sendSuggestion');
-
-        $request->validate([
-            'suggestion' => ['required'],
-        ]);
-
-        foreach ($room->moderators as $moderator) {
-            $moderator->notify(new NewSuggestion($room, $request->get('suggestion'), $request->user()));
-            Cache::forget($moderator->id.'_unread_notifications');
-        }
-
-        return redirect()->back()->with('success', __('Understood!'));
-    }
-
-    public function searchTracks(Request $request, Room $room): JsonResponse
-    {
-        return response()->json(
-            $room->tracks()
-                ->filter($request->only('search'))
-                ->limit(10)
-                ->with('answers')
-                ->get('id')
-        );
     }
 }

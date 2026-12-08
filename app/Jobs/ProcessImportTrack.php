@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\Playlist;
 use App\Models\Track;
+use App\Services\Tracks\TrackTitleCleaner;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -44,7 +45,7 @@ class ProcessImportTrack implements ShouldQueue
                 ]);
                 $title = $track->answers()->create([
                     'answer_type_id' => 2,
-                    'value' => $this->track->track_name,
+                    'value' => app(TrackTitleCleaner::class)->clean($this->track->track_name),
                 ]);
             }
         }

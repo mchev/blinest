@@ -9,6 +9,7 @@ import TeamRequestRejected from './TeamRequestRejected.vue'
 import NewRoomAlert from './NewRoomAlert.vue'
 import NewSuggestion from './NewSuggestion.vue'
 import TrackDeleted from './TrackDeleted.vue'
+import TrackSuggestionAccepted from './TrackSuggestionAccepted.vue'
 
 const { placement } = defineProps({
   placement: {
@@ -20,13 +21,16 @@ const { placement } = defineProps({
 const user = usePage().props.auth.user
 const notifications = ref(user.notifications)
 const popup = ref(null)
+const popupTypes = ['App\\Notifications\\NewRoomAlert', 'App\\Notifications\\TrackSuggestionAccepted']
+let popupTimer = null
 
 onMounted(() => {
   Echo.private('App.Models.User.' + user.id).notification((notification) => {
+    clearTimeout(popupTimer)
     popup.value = notification
-    setTimeout(() => {
+    popupTimer = setTimeout(() => {
       popup.value = null
-    }, 3000)
+    }, 5000)
     notifications.value.unshift(...[notification])
   })
 })
@@ -51,15 +55,18 @@ const hideItemBeforeRefresh = (notification) => {
 </script>
 <template>
   <div>
-    <div class="absolute left-0 right-0 top-0 z-30 flex w-full justify-center" v-if="popup">
-      <div class="retro-flash retro-flash--success my-2 max-w-2xl p-2">
-        <NewRoomAlert v-if="popup.type === 'App\\Notifications\\NewRoomAlert'" :notification="popup" @markedAsdone="markAsDone(popup)" />
-      </div>
+    <div class="pointer-events-none absolute left-0 right-0 top-0 z-30 flex w-full justify-center px-2" role="status" aria-live="polite">
+      <Transition enter-from-class="-translate-y-2 opacity-0" leave-to-class="-translate-y-2 opacity-0" enter-active-class="transition duration-200 motion-reduce:transition-none" leave-active-class="transition duration-150 motion-reduce:transition-none">
+        <div v-if="popup && popupTypes.includes(popup.type)" class="retro-flash retro-flash--success pointer-events-auto my-2 w-full max-w-md p-3">
+          <NewRoomAlert v-if="popup.type === 'App\\Notifications\\NewRoomAlert'" :notification="popup" @markedAsdone="markAsDone(popup)" />
+          <TrackSuggestionAccepted v-else-if="popup.type === 'App\\Notifications\\TrackSuggestionAccepted'" :notification="popup" />
+        </div>
+      </Transition>
     </div>
     <dropdown :placement="placement" :autoClose="false">
       <template #default>
         <div class="retro-icon-btn relative cursor-pointer" title="Notifications">
-          <div v-if="notifications.length" class="absolute -right-1 -top-1 z-10 z-10 flex h-5 w-5 items-center justify-center truncate border-2 border-brand-midnight bg-brand-primary text-[10px] font-bold text-white shadow-lg">
+          <div v-if="notifications.length" class="absolute -right-1 -top-1 z-10 flex h-5 w-5 items-center justify-center truncate border-2 border-brand-midnight bg-brand-primary text-[10px] font-bold text-white shadow-lg">
             {{ notifications.length > 99 ? '99+' : notifications.length }}
           </div>
           <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-white/70 transition-colors duration-200 hover:text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
@@ -71,24 +78,25 @@ const hideItemBeforeRefresh = (notification) => {
         </div>
       </template>
       <template #dropdown>
-        <div class="p-2 font-light">
-          <ul v-if="notifications.length" class="max-h-96 max-w-xl overflow-y-scroll pr-2">
-            <li v-for="notification in notifications" :key="notification.id" class="my-2 flex border border-white/10 bg-brand-midnight p-2">
+        <div class="w-[min(28rem,calc(100vw-1rem))] p-2 font-light">
+          <ul v-if="notifications.length" class="max-h-[70vh] space-y-2 overflow-y-auto overscroll-contain pr-1">
+            <li v-for="notification in notifications" :key="notification.id" class="flex items-start gap-2 rounded-lg border border-white/10 bg-brand-midnight p-3">
               <NewTeamRequest v-if="notification.type === 'App\\Notifications\\NewTeamRequest'" :notification="notification" @handled="hideItemBeforeRefresh" />
               <TeamRequestApproved v-if="notification.type === 'App\\Notifications\\TeamRequestApproved'" :notification="notification" />
               <NewRoomAlert v-if="notification.type === 'App\\Notifications\\NewRoomAlert'" :notification="notification" @markedAsdone="markAsDone(notification)" />
               <NewSuggestion v-if="notification.type === 'App\\Notifications\\NewSuggestion'" :notification="notification" @markedAsdone="markAsDone(notification)" />
               <TrackDeleted v-if="notification.type === 'App\\Notifications\\TrackDeleted'" :notification="notification" @markedAsdone="markAsDone(notification)" />
-              <div class="justify-end">
-                <button @click="markAsRead(notification)" class="pl-4 text-white/50 hover:text-white">
-                  <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <TrackSuggestionAccepted v-if="notification.type === 'App\\Notifications\\TrackSuggestionAccepted'" :notification="notification" />
+              <div class="shrink-0">
+                <button type="button" :aria-label="__('Dismiss')" :title="__('Dismiss')" class="-mr-1 -mt-1 flex min-h-7 min-w-7 items-center justify-center rounded-md text-white/50 hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-brand-accent" @click="markAsRead(notification)">
+                  <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
                   </svg>
                 </button>
               </div>
             </li>
           </ul>
-          <span v-else>{{ __('No notification') }}</span>
+          <p v-else class="px-4 py-6 text-center text-sm text-white/60">{{ __('No notification') }}</p>
         </div>
       </template>
     </dropdown>

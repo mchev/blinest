@@ -34,3 +34,9 @@ Schedule::job(new CleanRooms)->dailyAt('07:00')->emailOutputOnFailure(config('ap
 
 // Clean guest users older than 24 hours
 Schedule::command('guests:clean')->dailyAt('03:00')->emailOutputOnFailure(config('app.admin_email'));
+
+// Re-run auto-accept rules on suggestions waiting for review (daily auto-accept limits, new requests)
+Schedule::command('suggestions:reevaluate')->dailyAt('05:30')->withoutOverlapping()->emailOutputOnFailure(config('app.admin_email'));
+
+// Delete suggestion notifications already read or marked as done
+Schedule::command('notifications:prune-suggestions')->weeklyOn(1, '04:30')->withoutOverlapping()->emailOutputOnFailure(config('app.admin_email'));
