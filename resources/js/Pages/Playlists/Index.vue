@@ -28,6 +28,9 @@ watch(
   { deep: true },
 )
 
+// A playlist with waiting suggestions opens straight on them.
+const editUrl = (playlist) => route('playlists.edit', playlist.pending_suggestions ? { playlist: playlist.id, view: 'suggestions' } : playlist.id)
+
 const reset = () => {
   form.reset()
 }
@@ -83,9 +86,10 @@ const reset = () => {
           <tbody>
             <tr v-for="playlist in playlists.data" :key="playlist.id" class="group border-t border-neutral-700/50 transition-colors hover:bg-neutral-800/30">
               <td class="px-4 py-4">
-                <Link class="flex items-center rounded focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:ring-offset-2 focus:ring-offset-neutral-800" :href="route('playlists.edit', playlist.id)" :aria-label="`${__('Edit playlist')}: ${playlist.name}`">
+                <Link class="flex items-center rounded focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:ring-offset-2 focus:ring-offset-neutral-800" :href="editUrl(playlist)" :aria-label="`${__('Edit playlist')}: ${playlist.name}`">
                   <div class="flex min-w-0 flex-col">
                     <span class="truncate font-medium text-neutral-100 transition-colors group-hover:text-teal-400">{{ playlist.name }}</span>
+                    <span v-if="playlist.pending_suggestions" class="mt-1 w-fit rounded-full border border-amber-400/30 bg-amber-400/10 px-2 py-0.5 text-xs text-amber-200">{{ __('Playlist suggestions waiting', { count: playlist.pending_suggestions }) }}</span>
                     <icon v-if="playlist.deleted_at" name="trash" class="mt-1 h-3 w-3 flex-shrink-0 fill-red-400" aria-hidden="true" />
                   </div>
                 </Link>
@@ -116,7 +120,7 @@ const reset = () => {
                 <span class="text-sm text-neutral-400">{{ __('Updated') }}: {{ new Date(playlist.updated_at).toLocaleDateString() }}</span>
               </td>
               <td class="w-px px-4">
-                <Link class="flex items-center justify-center rounded focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:ring-offset-2 focus:ring-offset-neutral-800" :href="route('playlists.edit', playlist.id)" :aria-label="`${__('Edit playlist')}: ${playlist.name}`">
+                <Link class="flex items-center justify-center rounded focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:ring-offset-2 focus:ring-offset-neutral-800" :href="editUrl(playlist)" :aria-label="`${__('Edit playlist')}: ${playlist.name}`">
                   <icon name="cheveron-right" class="block h-6 w-6 fill-neutral-400 transition-colors group-hover:fill-teal-400" aria-hidden="true" />
                 </Link>
               </td>
@@ -150,7 +154,7 @@ const reset = () => {
     <!-- Mobile/Tablet Card View (below lg) -->
     <div class="grid gap-4 sm:grid-cols-2 lg:hidden">
       <Card v-for="playlist in playlists.data" :key="playlist.id" class="group transition-all hover:border-teal-500/50 hover:shadow-xl">
-        <Link :href="route('playlists.edit', playlist.id)" class="block rounded focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:ring-offset-2 focus:ring-offset-neutral-800" :aria-label="`${__('Edit playlist')}: ${playlist.name}`">
+        <Link :href="editUrl(playlist)" class="block rounded focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:ring-offset-2 focus:ring-offset-neutral-800" :aria-label="`${__('Edit playlist')}: ${playlist.name}`">
           <div class="p-4 lg:p-5">
             <!-- Header -->
             <div class="mb-4 flex items-start justify-between gap-3">
@@ -164,6 +168,8 @@ const reset = () => {
               </div>
               <Icon v-if="playlist.deleted_at" name="trash" class="h-4 w-4 flex-shrink-0 text-red-400" aria-hidden="true" />
             </div>
+
+            <p v-if="playlist.pending_suggestions" class="mb-3 w-fit rounded-full border border-amber-400/30 bg-amber-400/10 px-2 py-0.5 text-xs text-amber-200">{{ __('Playlist suggestions waiting', { count: playlist.pending_suggestions }) }}</p>
 
             <!-- Stats -->
             <div class="mb-4 flex items-center gap-4 text-xs text-neutral-400">

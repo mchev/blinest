@@ -3,12 +3,18 @@
 namespace Tests\Feature;
 
 use App\Enums\TrackSuggestionStatus;
+use App\Jobs\SendDiscordNotification;
 use App\Models\Category;
 use App\Models\Playlist;
 use App\Models\Room;
 use App\Models\TrackSuggestion;
 use App\Models\User;
+use App\Notifications\TrackSuggestionDeclined;
+use App\Services\Playlists\PlaylistSuggestionsService;
+use App\Services\TrackSuggestions\TrackSuggestionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -16,67 +22,113 @@ class PlaylistSuggestionsTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_playlist_editors_see_what_happened_to_the_suggestions_of_their_playlist(): void
+    public function test_playlist_editor_sees_the_queue_of_their_playlist_only(): void
     {
         [$owner, $room, $playlist] = $this->createPlaylistWithRoom();
-        $moderator = User::factory()->create();
         $otherPlaylist = Playlist::query()->create(['name' => 'Other', 'user_id' => $owner->id, 'is_public' => true]);
-
-        $autoAdded = TrackSuggestion::factory()->matched()->create(['room_id' => $room->id, 'playlist_id' => $playlist->id, 'status' => TrackSuggestionStatus::Accepted, 'checks' => null]);
-        $addedByModerator = TrackSuggestion::factory()->matched()->create(['room_id' => $room->id, 'playlist_id' => $playlist->id, 'status' => TrackSuggestionStatus::Accepted, 'reviewed_by' => $moderator->id, 'checks' => null]);
         $waiting = TrackSuggestion::factory()->matched()->create(['room_id' => $room->id, 'playlist_id' => null]);
         TrackSuggestion::factory()->matched()->create(['room_id' => $room->id, 'playlist_id' => $otherPlaylist->id]);
+        TrackSuggestion::factory()->matched()->create(['room_id' => $room->id, 'playlist_id' => $playlist->id, 'status' => TrackSuggestionStatus::Accepted]);
 
         $this->actingAs($owner)
             ->get(route('playlists.edit', $playlist))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
+                ->where('auth.user.pending_suggestions', 1)
                 ->missing('suggestions')
                 ->loadDeferredProps(fn (Assert $reload) => $reload
-                    ->where('suggestions.counts.all', 3)
-                    ->where('suggestions.counts.added', 2)
-                    ->where('suggestions.counts.waiting', 1)
-                    ->has('suggestions.items', 3)
-                    ->where('suggestions.items', fn ($items) => collect($items)->pluck('automatic', 'id')->sortKeys()->all() === [
-                        $autoAdded->id => true,
-                        $addedByModerator->id => false,
-                        $waiting->id => true,
-                    ])
-                )
-            );
-    }
-
-    public function test_status_filter_and_moderation_link_for_room_moderators(): void
-    {
-        [$owner, $room, $playlist] = $this->createPlaylistWithRoom();
-        $room->moderators()->attach($owner->id);
-
-        $waiting = TrackSuggestion::factory()->matched()->create(['room_id' => $room->id, 'playlist_id' => $playlist->id]);
-        TrackSuggestion::factory()->matched()->create(['room_id' => $room->id, 'playlist_id' => $playlist->id, 'status' => TrackSuggestionStatus::AlreadyInPlaylist]);
-
-        $this->actingAs($owner)
-            ->get(route('playlists.edit', ['playlist' => $playlist, 'suggestions_status' => 'waiting']))
-            ->assertInertia(fn (Assert $page) => $page
-                ->loadDeferredProps(fn (Assert $reload) => $reload
-                    ->where('suggestions.filter', 'waiting')
+                    ->where('suggestions.tab', 'review')
+                    ->where('suggestions.counts.review', 1)
+                    ->where('suggestions.counts.history', 1)
                     ->has('suggestions.items', 1)
                     ->where('suggestions.items.0.id', $waiting->id)
                     ->where('suggestions.items.0.checks', ['not_enough_requests'])
-                    ->where('suggestions.items.0.moderation_url', fn (string $url) => str_contains($url, 'tab=review') && str_contains($url, 'room_id='.$room->id))
                 )
             );
     }
 
-    public function test_moderation_link_is_hidden_from_editors_who_cannot_review_the_room(): void
+    public function test_playlist_editor_who_does_not_moderate_the_room_adds_a_suggestion_to_the_playlist(): void
+    {
+        Queue::fake([SendDiscordNotification::class]);
+        [$owner, $room, $playlist] = $this->createPlaylistWithRoom();
+        $suggestion = TrackSuggestion::factory()->matched()->create(['room_id' => $room->id, 'playlist_id' => null]);
+
+        $this->actingAs($owner)
+            ->post(route('playlists.suggestions.accept', [$playlist, $suggestion]))
+            ->assertSessionHas('success');
+
+        $this->assertSame(TrackSuggestionStatus::Accepted, $suggestion->refresh()->status);
+        $this->assertDatabaseHas('tracks', ['id' => $suggestion->track_id, 'playlist_id' => $playlist->id]);
+    }
+
+    public function test_rejecting_tells_the_players_but_not_the_reviewer(): void
+    {
+        [$owner, $room, $playlist] = $this->createPlaylistWithRoom();
+        $suggestion = TrackSuggestion::factory()->matched()->create(['room_id' => $room->id, 'playlist_id' => $playlist->id]);
+        $player = User::factory()->create();
+        $suggestion->requesters()->attach([$player->id, $owner->id], ['created_at' => now()]);
+        Notification::fake();
+
+        $this->actingAs($owner)->post(route('playlists.suggestions.reject', [$playlist, $suggestion]));
+
+        $this->assertSame(TrackSuggestionStatus::Rejected, $suggestion->refresh()->status);
+        Notification::assertSentTo($player, TrackSuggestionDeclined::class, fn (TrackSuggestionDeclined $notification) => $notification->toArray($player)['reason'] === 'rejected');
+        Notification::assertNotSentTo($owner, TrackSuggestionDeclined::class);
+    }
+
+    public function test_players_learn_their_song_is_already_in_the_playlist(): void
+    {
+        [$owner, $room, $playlist] = $this->createPlaylistWithRoom();
+        $suggestion = TrackSuggestion::factory()->matched()->create(['room_id' => $room->id, 'playlist_id' => $playlist->id]);
+        $playlist->tracks()->create(['provider' => 'deezer', 'provider_id' => $suggestion->provider_id, 'preview_url' => 'deezer://'.$suggestion->provider_id, 'provider_url' => 'https://www.deezer.com/track/1', 'artwork_url' => 'https://cdn.example.com/cover.jpg', 'user_id' => $owner->id]);
+        $player = User::factory()->create();
+        $suggestion->requesters()->attach($player->id, ['created_at' => now()]);
+        Notification::fake();
+
+        app(TrackSuggestionService::class)->evaluate($suggestion);
+
+        Notification::assertSentTo($player, TrackSuggestionDeclined::class, fn (TrackSuggestionDeclined $notification) => $notification->toArray($player)['reason'] === 'already_in_playlist');
+    }
+
+    public function test_old_imported_suggestions_are_declined_silently(): void
+    {
+        [$owner, $room, $playlist] = $this->createPlaylistWithRoom();
+        $suggestion = TrackSuggestion::factory()->matched()->create(['room_id' => $room->id, 'playlist_id' => $playlist->id, 'source' => 'legacy']);
+        $suggestion->requesters()->attach(User::factory()->create()->id, ['created_at' => now()]);
+        Notification::fake();
+
+        $this->actingAs($owner)->post(route('playlists.suggestions.reject', [$playlist, $suggestion]));
+
+        Notification::assertNothingSent();
+    }
+
+    public function test_only_editors_can_handle_the_suggestions_of_their_playlist(): void
+    {
+        [$owner, $room, $playlist] = $this->createPlaylistWithRoom();
+        [, $otherRoom, $otherPlaylist] = $this->createPlaylistWithRoom();
+        $suggestion = TrackSuggestion::factory()->matched()->create(['room_id' => $room->id, 'playlist_id' => $playlist->id]);
+        $foreign = TrackSuggestion::factory()->matched()->create(['room_id' => $otherRoom->id, 'playlist_id' => $otherPlaylist->id]);
+
+        $this->actingAs(User::factory()->create())
+            ->post(route('playlists.suggestions.reject', [$playlist, $suggestion]))
+            ->assertForbidden();
+        $this->actingAs($owner)
+            ->post(route('playlists.suggestions.reject', [$playlist, $foreign]))
+            ->assertNotFound();
+
+        $this->assertSame(TrackSuggestionStatus::NeedsReview, $suggestion->refresh()->status);
+        $this->assertSame(TrackSuggestionStatus::NeedsReview, $foreign->refresh()->status);
+    }
+
+    public function test_pending_count_covers_the_moderated_playlists(): void
     {
         [$owner, $room, $playlist] = $this->createPlaylistWithRoom();
         TrackSuggestion::factory()->matched()->create(['room_id' => $room->id, 'playlist_id' => $playlist->id]);
+        TrackSuggestion::factory()->message()->create(['room_id' => $room->id]);
+        TrackSuggestion::factory()->create(['room_id' => $room->id, 'status' => TrackSuggestionStatus::Rejected]);
 
-        $this->actingAs($owner)
-            ->get(route('playlists.edit', $playlist))
-            ->assertInertia(fn (Assert $page) => $page
-                ->loadDeferredProps(fn (Assert $reload) => $reload->where('suggestions.items.0.moderation_url', null))
-            );
+        $this->assertSame(2, app(PlaylistSuggestionsService::class)->actionableCountFor($owner));
+        $this->assertSame(0, app(PlaylistSuggestionsService::class)->actionableCountFor(User::factory()->create()));
     }
 
     /**
@@ -84,7 +136,7 @@ class PlaylistSuggestionsTest extends TestCase
      */
     private function createPlaylistWithRoom(): array
     {
-        $owner = User::factory()->create();
+        $owner = User::factory()->create(['email_verified_at' => now()]);
         $room = Room::factory()->create([
             'user_id' => $owner->id,
             'category_id' => Category::factory()->create()->id,
@@ -94,7 +146,8 @@ class PlaylistSuggestionsTest extends TestCase
             'password' => null,
             'deleted_at' => null,
         ]);
-        $playlist = Playlist::query()->create(['name' => 'Official', 'user_id' => $owner->id, 'is_public' => true]);
+        $playlist = Playlist::query()->create(['name' => 'Official '.$room->id, 'user_id' => $owner->id, 'is_public' => true]);
+        $playlist->moderators()->syncWithoutDetaching([$owner->id]);
         $room->playlists()->attach($playlist->id);
 
         return [$owner, $room, $playlist];

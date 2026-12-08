@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\Chat\ChatReactionService;
 use App\Services\Donations\DonationGoalService;
 use App\Services\Donations\DonorPerkService;
+use App\Services\Playlists\PlaylistSuggestionsService;
 use App\Support\ZiggyRouteCache;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -87,6 +88,7 @@ class HandleInertiaRequests extends Middleware
                                 ->all();
                         }),
                         'can' => Gate::forUser($user)->abilities(),
+                        'pending_suggestions' => app(PlaylistSuggestionsService::class)->actionableCountFor($user),
                         'pending_requests' => $user->cachedTeamRequestIds()['pending'],
                         'declined_requests' => $user->cachedTeamRequestIds()['declined'],
                     ], $user),
@@ -131,7 +133,7 @@ class HandleInertiaRequests extends Middleware
             'language' => function () {
                 $locale = app()->getLocale();
 
-                return Cache::remember("inertia_translations_v91_{$locale}", 3600, function () use ($locale) {
+                return Cache::remember("inertia_translations_v94_{$locale}", 3600, function () use ($locale) {
                     return translations(
                         base_path('lang/'.$locale.'.json')
                     );

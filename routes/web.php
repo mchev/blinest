@@ -12,6 +12,7 @@ use App\Http\Controllers\Moderation\TrashedMessageController;
 use App\Http\Controllers\Moderation\UserManagementController;
 use App\Http\Controllers\PlaylistController;
 use App\Http\Controllers\PlaylistModeratorController;
+use App\Http\Controllers\PlaylistSuggestionController;
 use App\Http\Controllers\ProfileController;
 // Users
 use App\Http\Controllers\RankingController;
@@ -148,6 +149,19 @@ Route::middleware(['auth', 'logout.banned', 'not.guest'])->group(function () {
 
     Route::put('playlists/{playlist}/restore', [PlaylistController::class, 'restore'])
         ->name('playlists.restore');
+
+    // Player suggestions, handled from the playlist editor
+    Route::get('playlists/{playlist}/suggestions/search', [PlaylistSuggestionController::class, 'search'])
+        ->name('playlists.suggestions.search')
+        ->middleware('throttle:track-suggestion-search');
+    Route::post('playlists/{playlist}/suggestions/{suggestion}/accept', [PlaylistSuggestionController::class, 'accept'])
+        ->name('playlists.suggestions.accept');
+    Route::post('playlists/{playlist}/suggestions/{suggestion}/reject', [PlaylistSuggestionController::class, 'reject'])
+        ->name('playlists.suggestions.reject');
+    Route::post('playlists/{playlist}/suggestions/{suggestion}/archive', [PlaylistSuggestionController::class, 'archive'])
+        ->name('playlists.suggestions.archive');
+    Route::post('playlists/{playlist}/suggestions/{suggestion}/rematch', [PlaylistSuggestionController::class, 'rematch'])
+        ->name('playlists.suggestions.rematch');
 
     Route::get('playlists/{playlist}/export', [PlaylistController::class, 'export'])
         ->name('playlists.export');

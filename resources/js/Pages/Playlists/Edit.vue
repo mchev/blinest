@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { router } from '@inertiajs/vue3'
 import { Deferred, Link, useForm, usePage } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
@@ -27,7 +27,16 @@ const props = defineProps({
 
 const form = useForm(props.playlist)
 
+const actionableSuggestions = computed(() => (props.suggestions ? props.suggestions.counts.review + props.suggestions.counts.not_found + props.suggestions.counts.messages : 0))
+
 const user = usePage().props.auth.user
+
+const views = [
+  { key: 'tracks', label: 'Tracks' },
+  { key: 'suggestions', label: 'Playlist view suggestions' },
+]
+
+const view = ref(new URLSearchParams(usePage().url.split('?')[1] ?? '').get('view') === 'suggestions' ? 'suggestions' : 'tracks')
 
 const showDeleteModal = ref(false)
 const showRestoreModal = ref(false)
@@ -79,20 +88,31 @@ const confirmRestore = () => {
     <div class="space-y-6 lg:flex lg:gap-6 lg:space-y-0">
       <!-- Main Content: Tracks Manager (first on mobile, left on desktop) -->
       <div class="min-w-0 flex-1">
-        <TracksManager :playlist="playlist" :filters="filters" :tracks="tracks" :answer_types="answer_types" />
+        <div class="mb-4 flex gap-1 rounded-xl border border-white/10 bg-black/20 p-1" role="group" :aria-label="__('Playlist view label')">
+          <button v-for="item in views" :key="item.key" type="button" class="flex flex-1 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors" :class="view === item.key ? 'bg-teal-400/15 text-teal-100' : 'text-neutral-300 hover:bg-white/5 hover:text-neutral-100'" :aria-pressed="view === item.key" @click="view = item.key">
+            {{ __(item.label) }}
+            <span v-if="item.key === 'suggestions' && actionableSuggestions" class="rounded-full bg-amber-400 px-2 py-0.5 text-xs font-bold tabular-nums text-neutral-950">{{ actionableSuggestions }}</span>
+          </button>
+        </div>
 
-        <Deferred data="suggestions">
-          <template #fallback>
-            <div class="mt-6 space-y-3 rounded-xl border border-white/10 p-4" aria-hidden="true">
-              <div class="h-4 w-48 animate-pulse rounded bg-white/10" />
-              <div class="flex gap-2">
-                <div v-for="chip in 4" :key="chip" class="h-7 w-24 animate-pulse rounded-full bg-white/5" />
+        <div v-show="view === 'tracks'">
+          <TracksManager :playlist="playlist" :filters="filters" :tracks="tracks" :answer_types="answer_types" />
+        </div>
+
+        <div v-show="view === 'suggestions'">
+          <Deferred data="suggestions">
+            <template #fallback>
+              <div class="space-y-3 rounded-xl border border-white/10 p-4" aria-hidden="true">
+                <div class="h-4 w-48 animate-pulse rounded bg-white/10" />
+                <div class="flex gap-2">
+                  <div v-for="chip in 4" :key="chip" class="h-7 w-24 animate-pulse rounded-full bg-white/5" />
+                </div>
+                <div v-for="row in 3" :key="row" class="h-14 animate-pulse rounded-lg bg-white/5" />
               </div>
-              <div v-for="row in 3" :key="row" class="h-14 animate-pulse rounded-lg bg-white/5" />
-            </div>
-          </template>
-          <SuggestionsPanel v-if="suggestions" :suggestions="suggestions" class="mt-6" />
-        </Deferred>
+            </template>
+            <SuggestionsPanel v-if="suggestions" :playlist-id="playlist.id" :suggestions="suggestions" />
+          </Deferred>
+        </div>
       </div>
 
       <!-- Sidebar: Settings & Info (second on mobile, right on desktop) -->

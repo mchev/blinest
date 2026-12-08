@@ -46,6 +46,7 @@ const isUrl = (...urls) => {
         <li>
           <Link :href="route('playlists')" class="retro-menu-link" :class="isUrl('playlists') ? 'font-bold text-brand-secondary' : ''">
             {{ __('Playlists') }}
+            <span v-if="page.props.auth.user?.pending_suggestions" class="ml-2 rounded-full bg-amber-400/20 px-1.5 py-0.5 text-xs font-bold tabular-nums text-amber-200" :title="__('Playlist suggestions waiting', { count: page.props.auth.user.pending_suggestions })">{{ page.props.auth.user.pending_suggestions }}</span>
           </Link>
         </li>
         <li v-if="user.admin">

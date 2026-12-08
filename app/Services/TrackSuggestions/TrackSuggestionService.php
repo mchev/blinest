@@ -3,16 +3,19 @@
 namespace App\Services\TrackSuggestions;
 
 use App\Enums\TrackSuggestionKind;
+use App\Enums\TrackSuggestionSource;
 use App\Enums\TrackSuggestionStatus;
 use App\Models\Playlist;
 use App\Models\TrackSuggestion;
 use App\Models\User;
 use App\Notifications\TrackSuggestionAccepted;
+use App\Notifications\TrackSuggestionDeclined;
 use App\Services\DTO\CatalogTrack;
 use App\Services\MusicProviders\DeezerCatalog;
 use App\Services\MusicProviders\Exceptions\ProviderException;
 use App\Services\Playlists\PlaylistTrackService;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Notifications\Notification as BaseNotification;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -77,6 +80,7 @@ class TrackSuggestionService
 
         if ($this->trackIndex->roomContains($suggestion->room, $suggestion->provider, $suggestion->provider_id, $suggestion->match_key)) {
             $suggestion->update(['status' => TrackSuggestionStatus::AlreadyInPlaylist, 'checks' => null]);
+            $this->notifyDeclined($suggestion);
 
             return;
         }
@@ -113,6 +117,7 @@ class TrackSuggestionService
 
             if ($this->trackIndex->roomContains($suggestion->room, $suggestion->provider, $suggestion->provider_id, $suggestion->match_key)) {
                 $suggestion->update($this->reviewAttributes(TrackSuggestionStatus::AlreadyInPlaylist, $reviewer));
+                DB::afterCommit(fn () => $this->notifyDeclined($suggestion));
 
                 return TrackSuggestionStatus::AlreadyInPlaylist;
             }
@@ -141,7 +146,7 @@ class TrackSuggestionService
                 'track_id' => $track->id,
             ]);
 
-            DB::afterCommit(fn () => $this->notifyRequesters($suggestion));
+            DB::afterCommit(fn () => $this->notifyRequesters($suggestion, new TrackSuggestionAccepted($suggestion)));
 
             return TrackSuggestionStatus::Accepted;
         });
@@ -149,7 +154,11 @@ class TrackSuggestionService
 
     public function reject(TrackSuggestion $suggestion, User $reviewer): void
     {
-        $this->close($suggestion, TrackSuggestionStatus::Rejected, $reviewer);
+        $rejected = $this->close($suggestion, TrackSuggestionStatus::Rejected, $reviewer);
+
+        if ($rejected !== null) {
+            $this->notifyDeclined($rejected);
+        }
     }
 
     /**
@@ -166,7 +175,7 @@ class TrackSuggestionService
      *
      * @throws ProviderException
      */
-    public function rematch(TrackSuggestion $suggestion, string $providerId): TrackSuggestion
+    public function rematch(TrackSuggestion $suggestion, string $providerId, ?User $reviewer = null): TrackSuggestion
     {
         $catalogTrack = $this->catalog->find($providerId);
 
@@ -180,10 +189,35 @@ class TrackSuggestionService
         $holder = $this->attachMatch($suggestion, $catalogTrack, 100);
 
         if ($this->trackIndex->roomContains($holder->room, $holder->provider, $holder->provider_id, $holder->match_key)) {
-            $holder->update(['status' => TrackSuggestionStatus::AlreadyInPlaylist, 'checks' => null]);
+            $holder->update($this->reviewAttributes(TrackSuggestionStatus::AlreadyInPlaylist, $reviewer));
+            $this->notifyDeclined($holder);
         }
 
         return $holder;
+    }
+
+    /**
+     * Playable catalogue tracks a moderator can point a suggestion at.
+     *
+     * @return list<array<string, mixed>>
+     *
+     * @throws ProviderException
+     */
+    public function searchCatalog(string $term): array
+    {
+        return collect($this->catalog->search($term, 10))
+            ->filter(fn (CatalogTrack $track) => $track->playable)
+            ->map(fn (CatalogTrack $track) => [
+                'provider_id' => $track->providerId,
+                'artist_name' => $track->artistName,
+                'track_name' => $track->trackName,
+                'album_name' => $track->albumName,
+                'artwork_url' => $track->artworkUrl,
+                'preview_url' => $track->previewUrl,
+                'popularity' => $track->popularity,
+            ])
+            ->values()
+            ->all();
     }
 
     /**
@@ -201,9 +235,21 @@ class TrackSuggestionService
     }
 
     /**
-     * Players who asked for the song learn it has been added (the reviewer excepted).
+     * Old suggestions imported from notifications stay silent: their authors asked long ago.
      */
-    private function notifyRequesters(TrackSuggestion $suggestion): void
+    private function notifyDeclined(TrackSuggestion $suggestion): void
+    {
+        if ($suggestion->kind !== TrackSuggestionKind::Track || $suggestion->source === TrackSuggestionSource::Legacy) {
+            return;
+        }
+
+        $this->notifyRequesters($suggestion, new TrackSuggestionDeclined($suggestion));
+    }
+
+    /**
+     * Players who asked for the song learn what happened to it (the reviewer excepted).
+     */
+    private function notifyRequesters(TrackSuggestion $suggestion, BaseNotification $notification): void
     {
         $requesters = $suggestion->requesters()
             ->when($suggestion->reviewed_by !== null, fn ($query) => $query->whereKeyNot($suggestion->reviewed_by))
@@ -213,7 +259,7 @@ class TrackSuggestionService
             return;
         }
 
-        Notification::send($requesters, new TrackSuggestionAccepted($suggestion));
+        Notification::send($requesters, $notification);
 
         foreach ($requesters as $requester) {
             Cache::forget($requester->id.'_unread_notifications');
@@ -327,14 +373,21 @@ class TrackSuggestionService
         return Playlist::query()->findOrFail($playlistId);
     }
 
-    private function close(TrackSuggestion $suggestion, TrackSuggestionStatus $status, User $reviewer): void
+    /**
+     * @return TrackSuggestion|null The closed suggestion, null when someone else had already handled it
+     */
+    private function close(TrackSuggestion $suggestion, TrackSuggestionStatus $status, User $reviewer): ?TrackSuggestion
     {
-        DB::transaction(function () use ($suggestion, $status, $reviewer) {
+        return DB::transaction(function () use ($suggestion, $status, $reviewer) {
             $suggestion = TrackSuggestion::query()->lockForUpdate()->findOrFail($suggestion->id);
 
-            if ($suggestion->status->isOpen()) {
-                $suggestion->update($this->reviewAttributes($status, $reviewer));
+            if (! $suggestion->status->isOpen()) {
+                return null;
             }
+
+            $suggestion->update($this->reviewAttributes($status, $reviewer));
+
+            return $suggestion;
         });
     }
 

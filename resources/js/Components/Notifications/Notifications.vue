@@ -10,6 +10,7 @@ import NewRoomAlert from './NewRoomAlert.vue'
 import NewSuggestion from './NewSuggestion.vue'
 import TrackDeleted from './TrackDeleted.vue'
 import TrackSuggestionAccepted from './TrackSuggestionAccepted.vue'
+import TrackSuggestionDeclined from './TrackSuggestionDeclined.vue'
 
 const { placement } = defineProps({
   placement: {
@@ -87,6 +88,7 @@ const hideItemBeforeRefresh = (notification) => {
               <NewSuggestion v-if="notification.type === 'App\\Notifications\\NewSuggestion'" :notification="notification" @markedAsdone="markAsDone(notification)" />
               <TrackDeleted v-if="notification.type === 'App\\Notifications\\TrackDeleted'" :notification="notification" @markedAsdone="markAsDone(notification)" />
               <TrackSuggestionAccepted v-if="notification.type === 'App\\Notifications\\TrackSuggestionAccepted'" :notification="notification" />
+              <TrackSuggestionDeclined v-if="notification.type === 'App\\Notifications\\TrackSuggestionDeclined'" :notification="notification" />
               <div class="shrink-0">
                 <button type="button" :aria-label="__('Dismiss')" :title="__('Dismiss')" class="-mr-1 -mt-1 flex min-h-7 min-w-7 items-center justify-center rounded-md text-white/50 hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-brand-accent" @click="markAsRead(notification)">
                   <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">

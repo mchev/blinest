@@ -5,9 +5,7 @@ namespace App\Http\Controllers\Moderation;
 use App\Enums\TrackSuggestionStatus;
 use App\Http\Controllers\Controller;
 use App\Models\TrackSuggestion;
-use App\Services\DTO\CatalogTrack;
 use App\Services\Moderation\ModerationTrackSuggestionService;
-use App\Services\MusicProviders\DeezerCatalog;
 use App\Services\MusicProviders\Exceptions\ProviderException;
 use App\Services\TrackSuggestions\TrackSuggestionService;
 use Illuminate\Http\JsonResponse;
@@ -86,7 +84,7 @@ class TrackSuggestionController extends Controller
         $validated = $request->validate(['provider_id' => ['required', 'string', 'regex:/^\d{1,20}$/']]);
 
         try {
-            $this->suggestions->rematch($suggestion, $validated['provider_id']);
+            $this->suggestions->rematch($suggestion, $validated['provider_id'], $request->user());
         } catch (ProviderException) {
             return back()->withErrors(['provider_id' => __('Track suggestion search unavailable')]);
         }
@@ -94,27 +92,14 @@ class TrackSuggestionController extends Controller
         return back()->with('success', __('Track suggestion rematched'));
     }
 
-    public function search(Request $request, DeezerCatalog $catalog): JsonResponse
+    public function search(Request $request): JsonResponse
     {
         $validated = $request->validate(['term' => ['required', 'string', 'min:2', 'max:100']]);
 
         try {
-            $tracks = $catalog->search($validated['term'], 10);
+            return response()->json($this->suggestions->searchCatalog($validated['term']));
         } catch (ProviderException) {
             return response()->json(['message' => __('Track suggestion search unavailable')], 503);
         }
-
-        return response()->json(collect($tracks)
-            ->filter(fn (CatalogTrack $track) => $track->playable)
-            ->map(fn (CatalogTrack $track) => [
-                'provider_id' => $track->providerId,
-                'artist_name' => $track->artistName,
-                'track_name' => $track->trackName,
-                'album_name' => $track->albumName,
-                'artwork_url' => $track->artworkUrl,
-                'preview_url' => $track->previewUrl,
-                'popularity' => $track->popularity,
-            ])
-            ->values());
     }
 }

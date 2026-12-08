@@ -45,6 +45,7 @@ class PlaylistController extends Controller
                     return [
                         'id' => $playlist->id,
                         'name' => $playlist->name,
+                        'pending_suggestions' => app(PlaylistSuggestionsService::class)->actionableCounts([$playlist])[$playlist->id],
                         'description' => $playlist->description,
                         'owner' => $playlist->owner,
                         'moderators' => $playlist->moderators->map(fn ($moderator) => [
@@ -173,8 +174,7 @@ class PlaylistController extends Controller
                 }),
                 'suggestions' => Inertia::defer(fn () => app(PlaylistSuggestionsService::class)->forPlaylist(
                     $playlist,
-                    auth()->user(),
-                    Request::string('suggestions_status')->toString() ?: null,
+                    Request::string('suggestions_tab')->toString() ?: null,
                     Request::integer('suggestions_page', 1),
                 )),
                 'tracks' => $tracks->through(fn ($track) => [

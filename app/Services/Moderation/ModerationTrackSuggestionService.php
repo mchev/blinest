@@ -33,7 +33,7 @@ class ModerationTrackSuggestionService
             ? [$roomId]
             : $rooms->pluck('id')->all();
 
-        $suggestions = $this->tabQuery($tab, $roomIds)
+        $suggestions = $this->applyTab(TrackSuggestion::query()->whereIn('room_id', $roomIds), $tab)
             ->when(filled($search), fn (Builder $query) => $query->where(function (Builder $query) use ($search) {
                 $query->where('artist_name', 'like', '%'.$search.'%')
                     ->orWhere('track_name', 'like', '%'.$search.'%')
@@ -77,13 +77,11 @@ class ModerationTrackSuggestionService
     }
 
     /**
-     * @param  list<int>  $roomIds
+     * @param  Builder<TrackSuggestion>  $query
      * @return Builder<TrackSuggestion>
      */
-    private function tabQuery(string $tab, array $roomIds): Builder
+    public function applyTab(Builder $query, string $tab): Builder
     {
-        $query = TrackSuggestion::query()->whereIn('room_id', $roomIds);
-
         return match ($tab) {
             self::TAB_NOT_FOUND => $query->where('status', TrackSuggestionStatus::NotFound)
                 ->where('kind', TrackSuggestionKind::Track)
@@ -129,7 +127,7 @@ class ModerationTrackSuggestionService
     /**
      * @return array<string, mixed>
      */
-    private function present(TrackSuggestion $suggestion): array
+    public function present(TrackSuggestion $suggestion): array
     {
         return [
             'id' => $suggestion->id,
