@@ -8,6 +8,9 @@ use Illuminate\Support\Facades\Schedule;
 // Redis Cache Tags
 Schedule::command('cache:prune-stale-tags')->hourly();
 
+// Prune failed jobs older than 7 days
+Schedule::command('queue:prune-failed --hours=168')->weekly();
+
 // Get the top 10 users for the past 7 days and cache it
 Schedule::command('topusers:weekly')->dailyAt('10:00')->emailOutputOnFailure(config('app.admin_email'));
 
