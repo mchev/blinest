@@ -1570,5 +1570,7 @@
     "Type an artist or a title to start searching": "Escribe un artista o un título para buscar",
     "Your selection": "Tu selección",
     "Send (:count)": "Enviar (:count)",
-    "Dismiss": "Ocultar"
+    "Dismiss": "Ocultar",
+    "Too many searches, wait a few seconds and try again.": "Demasiadas búsquedas, espera unos segundos e inténtalo de nuevo.",
+    "Search is unavailable for the moment.": "La búsqueda no está disponible por el momento."
 }

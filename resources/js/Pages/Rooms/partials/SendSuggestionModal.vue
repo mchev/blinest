@@ -40,11 +40,15 @@ const isFull = computed(() => selected.value.length >= MAX_TRACKS)
 const isSelected = (track) => selectedIds.value.includes(track.provider_id)
 const isUnavailable = (track) => track.status === 'in_room' || (isFull.value && !isSelected(track))
 
+let searchSequence = 0
+
 const search = debounce(async () => {
   const value = term.value.trim()
+  const sequence = ++searchSequence
 
   if (value.length < 2) {
     results.value = []
+    searching.value = false
 
     return
   }
@@ -54,12 +58,19 @@ const search = debounce(async () => {
 
   try {
     const response = await axios.get(route('rooms.suggestions.search', props.room.id), { params: { term: value } })
-    results.value = response.data
+
+    if (sequence === searchSequence) {
+      results.value = response.data
+    }
   } catch (error) {
-    results.value = []
-    searchError.value = error.response?.data?.message ?? null
+    if (sequence === searchSequence) {
+      results.value = []
+      searchError.value = error.response?.status === 429 ? 'too_many_searches' : (error.response?.data?.message ?? 'search_unavailable')
+    }
   } finally {
-    searching.value = false
+    if (sequence === searchSequence) {
+      searching.value = false
+    }
   }
 }, 400)
 
@@ -141,7 +152,9 @@ onBeforeUnmount(stopPreview)
           <TextInput v-model="term" type="search" prepend-icon="search" :loading="searching" :label="__('Search a song to suggest')" :placeholder="__('Artist, title...')" autocomplete="off" enterkeyhint="search" class="w-full" @keydown.enter.prevent />
 
           <p class="sr-only" role="status">{{ !searching && hasSearched ? (results.length ? __(':count results', { count: results.length }) : __('No result')) : '' }}</p>
-          <p v-if="searchError" class="rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm text-red-200">{{ searchError }}</p>
+          <p v-if="searchError" class="rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm text-red-200">
+            {{ searchError === 'too_many_searches' ? __('Too many searches, wait a few seconds and try again.') : searchError === 'search_unavailable' ? __('Search is unavailable for the moment.') : searchError }}
+          </p>
 
           <div class="overflow-hidden rounded-xl border border-white/10 bg-brand-midnight/60">
             <ul v-if="searching && !results.length" class="divide-y divide-white/5" aria-hidden="true">

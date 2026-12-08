@@ -14,10 +14,10 @@ Route::middleware(['auth'])->group(function () {
 
     Route::post('rooms/{room}/presence-joined', [RoomController::class, 'presenceJoined'])
         ->name('rooms.presence.joined')
-        ->middleware('throttle:10,1');
+        ->middleware('throttle:10,1,room-presence-joined');
     Route::post('rooms/{room}/presence-left', [RoomController::class, 'presenceLeft'])
         ->name('rooms.presence.left')
-        ->middleware('throttle:10,1');
+        ->middleware('throttle:10,1,room-presence-left');
 });
 
 Route::middleware(['auth', 'logout.banned', 'not.guest'])->group(function () {
@@ -47,7 +47,7 @@ Route::middleware(['auth', 'logout.banned', 'not.guest'])->group(function () {
     // Update user count
     Route::post('rooms/{room}/update-user-count', [RoomController::class, 'updateUserCount'])
         ->name('rooms.update-user-count')
-        ->middleware('throttle:10,1'); // Limit to 10 requests per minute
+        ->middleware('throttle:10,1,room-user-count'); // Limit to 10 requests per minute
 
     // Rooms Messages
     Route::post('rooms/{room}/message', [RoomMessageController::class, 'store'])
@@ -70,11 +70,11 @@ Route::middleware(['auth', 'logout.banned', 'not.guest'])->group(function () {
 
     Route::post('rooms/{room}/suggestion', [RoomTrackSuggestionController::class, 'store'])
         ->name('rooms.suggestions')
-        ->middleware('throttle:6,1');
+        ->middleware('throttle:track-suggestions');
 
     Route::get('rooms/{room}/suggestion/search', [RoomTrackSuggestionController::class, 'search'])
         ->name('rooms.suggestions.search')
-        ->middleware('throttle:30,1');
+        ->middleware('throttle:track-suggestion-search');
 
     // Changing route order because of room/slug
     Route::get('create/room', [RoomController::class, 'create'])

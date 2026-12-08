@@ -866,5 +866,7 @@
     "Type an artist or a title to start searching": "Type an artist or a title to start searching",
     "Your selection": "Your selection",
     "Send (:count)": "Send (:count)",
-    "Dismiss": "Dismiss"
+    "Dismiss": "Dismiss",
+    "Too many searches, wait a few seconds and try again.": "Too many searches, wait a few seconds and try again.",
+    "Search is unavailable for the moment.": "Search is unavailable for the moment."
 }

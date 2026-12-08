@@ -79,7 +79,7 @@ Route::get('language/{language}', function (string $language) {
 Route::middleware(['auth.banned', 'ip.banned'])->group(function (): void {
     Route::get('rooms/{room:slug}/public-state', [RoomController::class, 'publicState'])
         ->name('rooms.public-state')
-        ->middleware('throttle:120,1');
+        ->middleware('throttle:120,1,room-public-state');
 
     Route::get('rooms/{room:slug}', [RoomController::class, 'show'])
         ->name('rooms.show');

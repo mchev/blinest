@@ -105,6 +105,11 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(60)->by($request->user()?->id ?: ClientIp::from($request));
         });
 
+        // Named limiters get their own counter: plain "throttle:N,1" shares one counter per user across every route.
+        RateLimiter::for('track-suggestion-search', fn (Request $request) => Limit::perMinute(60)->by('track-suggestion-search:'.($request->user()?->id ?: ClientIp::from($request))));
+
+        RateLimiter::for('track-suggestions', fn (Request $request) => Limit::perMinute(6)->by('track-suggestions:'.($request->user()?->id ?: ClientIp::from($request))));
+
         RateLimiter::for('chat-messages', function (Request $request) {
             $user = $request->user();
 

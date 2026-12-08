@@ -82,7 +82,7 @@ Route::middleware(['auth', 'not.guest'])->group(function () {
 Route::middleware(['auth'])->group(function () {
     Route::post('rounds/{round}/tracks/{track}/check', [RoundController::class, 'check'])
         ->name('rounds.track.check')
-        ->middleware('throttle:120,1');
+        ->middleware('throttle:120,1,round-track-check');
     Route::post('rounds/{round}/tracks/{track}/listened', [RoundController::class, 'trackListened'])
         ->name('rounds.tracks.listened');
     Route::get('rounds/{round}/scores', [RoundController::class, 'scores'])
@@ -231,11 +231,11 @@ Route::get('providers/audius/search/track', [AudiusService::class, 'searchTrack'
 
 Route::get('providers/youtube/search/track', [YoutubeWithoutApiService::class, 'searchTrack'])
     ->name('providers.youtube.search.track')
-    ->middleware('throttle:10,1');
+    ->middleware('throttle:10,1,youtube-search');
 
 Route::get('providers/youtubeapi/search/track', [YouTubeMusicService::class, 'searchTrack'])
     ->name('providers.youtubeapi.search.track')
-    ->middleware('throttle:10,1');
+    ->middleware('throttle:10,1,youtube-api-search');
 
 Route::get('providers/local/search/track', [LocalTrackService::class, 'searchTrack'])
     ->name('providers.local.search.track');
@@ -274,7 +274,7 @@ Route::middleware(['auth', 'verified', 'auth.moderator'])->prefix('moderation')-
 
     // Track suggestions
     Route::get('/suggestions', [ModerationTrackSuggestionController::class, 'index'])->name('suggestions.index')->withHead(title: 'Suggestions de titres');
-    Route::get('/suggestions/search', [ModerationTrackSuggestionController::class, 'search'])->name('suggestions.search')->middleware('throttle:30,1');
+    Route::get('/suggestions/search', [ModerationTrackSuggestionController::class, 'search'])->name('suggestions.search')->middleware('throttle:track-suggestion-search');
     Route::post('/suggestions/{suggestion}/accept', [ModerationTrackSuggestionController::class, 'accept'])->name('suggestions.accept');
     Route::post('/suggestions/{suggestion}/reject', [ModerationTrackSuggestionController::class, 'reject'])->name('suggestions.reject');
     Route::post('/suggestions/{suggestion}/archive', [ModerationTrackSuggestionController::class, 'archive'])->name('suggestions.archive');

@@ -19,6 +19,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\RateLimiter;
 use Tests\TestCase;
 
 class TrackSuggestionTest extends TestCase
@@ -236,6 +237,22 @@ class TrackSuggestionTest extends TestCase
             ->assertOk()
             ->assertJsonPath('0.status', 'in_room')
             ->assertJsonPath('1.status', null);
+    }
+
+    public function test_search_is_not_blocked_by_requests_made_while_playing(): void
+    {
+        [$room] = $this->createPublicRoom();
+        $suggester = $this->createSuggester();
+        Http::fake(['api.deezer.com/search/track*' => Http::response(['data' => []])]);
+
+        // Answer checks and room polling use plain "throttle:N,1", whose counter is keyed by the user alone.
+        for ($attempt = 0; $attempt < 100; $attempt++) {
+            RateLimiter::hit(sha1((string) $suggester->id));
+        }
+
+        $this->actingAs($suggester)
+            ->getJson(route('rooms.suggestions.search', ['room' => $room->id, 'term' => 'daft punk']))
+            ->assertOk();
     }
 
     /**
