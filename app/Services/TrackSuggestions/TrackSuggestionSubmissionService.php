@@ -65,7 +65,7 @@ class TrackSuggestionSubmissionService
         }
 
         if ($parsed->hasMessage) {
-            $this->create($room, $user, [
+            $message = $this->create($room, $user, [
                 'source' => $source,
                 'kind' => TrackSuggestionKind::Message,
                 'status' => TrackSuggestionStatus::NeedsReview,
@@ -73,6 +73,10 @@ class TrackSuggestionSubmissionService
                 'created_at' => $createdAt,
                 'legacy_key' => $legacyPrefix !== null ? sha1($legacyPrefix.'|message') : null,
             ]);
+
+            if ($message !== null) {
+                DB::afterCommit(fn () => $this->suggestions->askModerators($message));
+            }
         }
 
         return $pending;

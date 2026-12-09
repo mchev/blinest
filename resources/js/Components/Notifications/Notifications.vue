@@ -11,6 +11,7 @@ import NewSuggestion from './NewSuggestion.vue'
 import TrackDeleted from './TrackDeleted.vue'
 import TrackSuggestionAccepted from './TrackSuggestionAccepted.vue'
 import TrackSuggestionDeclined from './TrackSuggestionDeclined.vue'
+import TrackSuggestionToReview from './TrackSuggestionToReview.vue'
 
 const { placement } = defineProps({
   placement: {
@@ -50,6 +51,14 @@ const markAsDone = (notification) => {
   })
 }
 
+// Notifications that call for an action stand out from the informative ones.
+const cardAccents = {
+  'App\\Notifications\\TrackDeleted': 'border-red-500/40 bg-gradient-to-r from-red-500/10 to-transparent',
+  'App\\Notifications\\TrackSuggestionToReview': 'border-amber-400/40 bg-gradient-to-r from-amber-400/10 to-transparent',
+}
+
+const cardAccent = (type) => cardAccents[type] ?? 'border-white/10'
+
 const hideItemBeforeRefresh = (notification) => {
   notifications.value = notifications.value.filter((x) => x.id !== notification.id)
 }
@@ -81,7 +90,7 @@ const hideItemBeforeRefresh = (notification) => {
       <template #dropdown>
         <div class="w-[min(28rem,calc(100vw-1rem))] p-2 font-light">
           <ul v-if="notifications.length" class="max-h-[70vh] space-y-2 overflow-y-auto overscroll-contain pr-1">
-            <li v-for="notification in notifications" :key="notification.id" class="flex items-start gap-2 rounded-lg border border-white/10 bg-brand-midnight p-3">
+            <li v-for="notification in notifications" :key="notification.id" class="flex items-start gap-2 rounded-lg border bg-brand-midnight p-3" :class="cardAccent(notification.type)">
               <NewTeamRequest v-if="notification.type === 'App\\Notifications\\NewTeamRequest'" :notification="notification" @handled="hideItemBeforeRefresh" />
               <TeamRequestApproved v-if="notification.type === 'App\\Notifications\\TeamRequestApproved'" :notification="notification" />
               <NewRoomAlert v-if="notification.type === 'App\\Notifications\\NewRoomAlert'" :notification="notification" @markedAsdone="markAsDone(notification)" />
@@ -89,6 +98,7 @@ const hideItemBeforeRefresh = (notification) => {
               <TrackDeleted v-if="notification.type === 'App\\Notifications\\TrackDeleted'" :notification="notification" @markedAsdone="markAsDone(notification)" />
               <TrackSuggestionAccepted v-if="notification.type === 'App\\Notifications\\TrackSuggestionAccepted'" :notification="notification" />
               <TrackSuggestionDeclined v-if="notification.type === 'App\\Notifications\\TrackSuggestionDeclined'" :notification="notification" />
+              <TrackSuggestionToReview v-if="notification.type === 'App\\Notifications\\TrackSuggestionToReview'" :notification="notification" @handled="hideItemBeforeRefresh(notification)" />
               <div class="shrink-0">
                 <button type="button" :aria-label="__('Dismiss')" :title="__('Dismiss')" class="-mr-1 -mt-1 flex min-h-7 min-w-7 items-center justify-center rounded-md text-white/50 hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-brand-accent" @click="markAsRead(notification)">
                   <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">

@@ -11,6 +11,7 @@ use App\Services\TrackSuggestions\SuggestionTextParser;
 use App\Services\TrackSuggestions\TrackSuggestionSubmissionService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class ImportLegacyTrackSuggestions extends Command
@@ -89,6 +90,7 @@ class ImportLegacyTrackSuggestions extends Command
 
         $progress->finish();
         $this->newLine();
+        $this->forgetCachedNotifications($this->moderatorIds($rooms->keys()->all()));
         $this->info("{$pending} track requests queued for matching (about ".ceil($pending * self::SECONDS_BETWEEN_JOBS / 3600).' h).');
         $this->info("{$deleted} public-room notifications deleted.");
 
@@ -147,6 +149,19 @@ class ImportLegacyTrackSuggestions extends Command
         }
 
         return $messages;
+    }
+
+    /**
+     * The notification bell reads a list cached forever: rows deleted here would otherwise stay displayed.
+     * Done for every moderator, so running the command again also repairs a stale list.
+     *
+     * @param  list<int>  $moderatorIds
+     */
+    private function forgetCachedNotifications(array $moderatorIds): void
+    {
+        foreach ($moderatorIds as $moderatorId) {
+            Cache::forget($moderatorId.'_unread_notifications');
+        }
     }
 
     /**

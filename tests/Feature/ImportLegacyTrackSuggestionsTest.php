@@ -12,6 +12,7 @@ use App\Models\TrackSuggestion;
 use App\Models\User;
 use App\Notifications\NewSuggestion;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
@@ -78,6 +79,17 @@ class ImportLegacyTrackSuggestionsTest extends TestCase
         $this->artisan('suggestions:import-legacy --keep-notifications')->assertSuccessful();
         $this->assertDatabaseCount('track_suggestions', 1);
         $this->assertDatabaseCount('notifications', 2);
+    }
+
+    public function test_the_notification_bell_of_moderators_is_refreshed(): void
+    {
+        Queue::fake([ProcessTrackSuggestion::class]);
+        [, $moderator] = $this->createPublicRoomWithModerators();
+        Cache::forever($moderator->id.'_unread_notifications', ['stale']);
+
+        $this->artisan('suggestions:import-legacy')->assertSuccessful();
+
+        $this->assertFalse(Cache::has($moderator->id.'_unread_notifications'));
     }
 
     public function test_private_rooms_are_ignored(): void

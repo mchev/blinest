@@ -1602,5 +1602,8 @@
     "Track suggestion declined notification rejected": "Tu sugerencia «:track» para la sala :room no se ha retenido. ¡Gracias igualmente!",
     "Track suggestion declined notification already_in_playlist": "«:track» ya está en la playlist de la sala :room. ¡Que lo disfrutes!",
     "Playlist view label": "Contenido de la playlist",
-    "Playlist view suggestions": "Sugerencias"
+    "Playlist view suggestions": "Sugerencias",
+    "Track suggestion to review title needs_review": "Sugerencia por revisar",
+    "Track suggestion to review title not_found": "Sugerencia no encontrada",
+    "Track suggestion open playlist": "Abrir :name"
 }

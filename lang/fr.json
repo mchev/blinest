@@ -1644,5 +1644,8 @@
     "Track suggestion declined notification rejected": "Ta suggestion « :track » pour le salon :room n'a pas été retenue. Merci quand même !",
     "Track suggestion declined notification already_in_playlist": "« :track » est déjà dans la playlist du salon :room. Bonne écoute !",
     "Playlist view label": "Contenu de la playlist",
-    "Playlist view suggestions": "Suggestions"
+    "Playlist view suggestions": "Suggestions",
+    "Track suggestion to review title needs_review": "Suggestion à valider",
+    "Track suggestion to review title not_found": "Suggestion introuvable",
+    "Track suggestion open playlist": "Ouvrir :name"
 }

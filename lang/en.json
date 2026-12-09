@@ -894,5 +894,8 @@
     "Track suggestion declined notification rejected": "Your suggestion \":track\" for the room :room was not kept. Thanks anyway!",
     "Track suggestion declined notification already_in_playlist": "\":track\" is already in the playlist of the room :room. Enjoy!",
     "Playlist view label": "Playlist content",
-    "Playlist view suggestions": "Suggestions"
+    "Playlist view suggestions": "Suggestions",
+    "Track suggestion to review title needs_review": "Suggestion to review",
+    "Track suggestion to review title not_found": "Suggestion not found",
+    "Track suggestion open playlist": "Open :name"
 }

@@ -34,6 +34,7 @@ class TrackSuggestionService
         private PlaylistTrackIndex $trackIndex,
         private AutoAcceptPolicy $autoAcceptPolicy,
         private PlaylistTrackService $playlistTracks,
+        private SuggestionReviewNotifier $reviewNotifier,
     ) {}
 
     /**
@@ -49,6 +50,7 @@ class TrackSuggestionService
 
         if ($suggestion->kind === TrackSuggestionKind::Message) {
             $suggestion->update(['status' => TrackSuggestionStatus::NeedsReview]);
+            $this->reviewNotifier->notify($suggestion);
 
             return;
         }
@@ -60,6 +62,7 @@ class TrackSuggestionService
                 'status' => TrackSuggestionStatus::NotFound,
                 'match_score' => $score,
             ]);
+            $this->reviewNotifier->notify($suggestion);
 
             return;
         }
@@ -80,6 +83,7 @@ class TrackSuggestionService
 
         if ($this->trackIndex->roomContains($suggestion->room, $suggestion->provider, $suggestion->provider_id, $suggestion->match_key)) {
             $suggestion->update(['status' => TrackSuggestionStatus::AlreadyInPlaylist, 'checks' => null]);
+            $this->reviewNotifier->withdraw($suggestion);
             $this->notifyDeclined($suggestion);
 
             return;
@@ -93,7 +97,21 @@ class TrackSuggestionService
             return;
         }
 
+        $wasPending = $suggestion->status === TrackSuggestionStatus::Pending;
         $suggestion->update(['status' => TrackSuggestionStatus::NeedsReview, 'checks' => $blockers]);
+
+        // Re-evaluations (daily run, new requester) must not ask the moderators again.
+        if ($wasPending) {
+            $this->reviewNotifier->notify($suggestion);
+        }
+    }
+
+    /**
+     * Asks the playlist moderators to handle a suggestion created directly in the review queue (free-text message).
+     */
+    public function askModerators(TrackSuggestion $suggestion): void
+    {
+        $this->reviewNotifier->notify($suggestion);
     }
 
     /**
@@ -117,7 +135,10 @@ class TrackSuggestionService
 
             if ($this->trackIndex->roomContains($suggestion->room, $suggestion->provider, $suggestion->provider_id, $suggestion->match_key)) {
                 $suggestion->update($this->reviewAttributes(TrackSuggestionStatus::AlreadyInPlaylist, $reviewer));
-                DB::afterCommit(fn () => $this->notifyDeclined($suggestion));
+                DB::afterCommit(function () use ($suggestion) {
+                    $this->reviewNotifier->withdraw($suggestion);
+                    $this->notifyDeclined($suggestion);
+                });
 
                 return TrackSuggestionStatus::AlreadyInPlaylist;
             }
@@ -146,7 +167,10 @@ class TrackSuggestionService
                 'track_id' => $track->id,
             ]);
 
-            DB::afterCommit(fn () => $this->notifyRequesters($suggestion, new TrackSuggestionAccepted($suggestion)));
+            DB::afterCommit(function () use ($suggestion) {
+                $this->reviewNotifier->withdraw($suggestion);
+                $this->notifyRequesters($suggestion, new TrackSuggestionAccepted($suggestion));
+            });
 
             return TrackSuggestionStatus::Accepted;
         });
@@ -157,6 +181,7 @@ class TrackSuggestionService
         $rejected = $this->close($suggestion, TrackSuggestionStatus::Rejected, $reviewer);
 
         if ($rejected !== null) {
+            $this->reviewNotifier->withdraw($rejected);
             $this->notifyDeclined($rejected);
         }
     }
@@ -166,7 +191,11 @@ class TrackSuggestionService
      */
     public function archive(TrackSuggestion $suggestion, User $reviewer): void
     {
-        $this->close($suggestion, TrackSuggestionStatus::Archived, $reviewer);
+        $archived = $this->close($suggestion, TrackSuggestionStatus::Archived, $reviewer);
+
+        if ($archived !== null) {
+            $this->reviewNotifier->withdraw($archived);
+        }
     }
 
     /**
@@ -190,6 +219,7 @@ class TrackSuggestionService
 
         if ($this->trackIndex->roomContains($holder->room, $holder->provider, $holder->provider_id, $holder->match_key)) {
             $holder->update($this->reviewAttributes(TrackSuggestionStatus::AlreadyInPlaylist, $reviewer));
+            $this->reviewNotifier->withdraw($holder);
             $this->notifyDeclined($holder);
         }
 
@@ -352,6 +382,7 @@ class TrackSuggestionService
 
         if ($duplicate->exists) {
             $duplicate->delete();
+            DB::afterCommit(fn () => $this->reviewNotifier->withdraw($duplicate));
         }
 
         $this->refreshRequestsCount($target);

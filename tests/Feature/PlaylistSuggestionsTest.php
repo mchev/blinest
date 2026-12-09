@@ -10,8 +10,11 @@ use App\Models\Room;
 use App\Models\TrackSuggestion;
 use App\Models\User;
 use App\Notifications\TrackSuggestionDeclined;
+use App\Notifications\TrackSuggestionToReview;
 use App\Services\Playlists\PlaylistSuggestionsService;
+use App\Services\TrackSuggestions\SuggestionReviewNotifier;
 use App\Services\TrackSuggestions\TrackSuggestionService;
+use App\Services\TrackSuggestions\TrackSuggestionSubmissionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
@@ -129,6 +132,49 @@ class PlaylistSuggestionsTest extends TestCase
 
         $this->assertSame(2, app(PlaylistSuggestionsService::class)->actionableCountFor($owner));
         $this->assertSame(0, app(PlaylistSuggestionsService::class)->actionableCountFor(User::factory()->create()));
+    }
+
+    public function test_playlist_moderators_are_asked_once_and_the_request_leaves_every_bell_when_handled(): void
+    {
+        [$owner, $room, $playlist] = $this->createPlaylistWithRoom();
+        $moderator = User::factory()->create();
+        $playlist->moderators()->attach($moderator->id);
+        $suggestion = TrackSuggestion::factory()->create(['room_id' => $room->id, 'playlist_id' => $playlist->id, 'query' => 'Louane - Secret']);
+        $service = app(TrackSuggestionService::class);
+
+        $suggestion->update(['status' => TrackSuggestionStatus::NotFound]);
+        app(SuggestionReviewNotifier::class)->notify($suggestion);
+        $service->evaluate($suggestion->refresh());
+
+        $this->assertSame(1, $moderator->unreadNotifications()->where('type', TrackSuggestionToReview::class)->count());
+        $this->assertSame($playlist->id, $moderator->unreadNotifications()->first()->data['playlist']['id']);
+        $this->assertSame(1, $owner->unreadNotifications()->where('type', TrackSuggestionToReview::class)->count());
+
+        $this->actingAs($moderator)->post(route('playlists.suggestions.reject', [$playlist, $suggestion]))->assertSessionHas('success');
+
+        $this->assertDatabaseMissing('notifications', ['type' => TrackSuggestionToReview::class]);
+    }
+
+    public function test_old_imported_suggestions_do_not_ask_the_moderators(): void
+    {
+        [, $room, $playlist] = $this->createPlaylistWithRoom();
+        $suggestion = TrackSuggestion::factory()->matched()->create(['room_id' => $room->id, 'playlist_id' => $playlist->id, 'source' => 'legacy']);
+
+        app(SuggestionReviewNotifier::class)->notify($suggestion);
+
+        $this->assertDatabaseCount('notifications', 0);
+    }
+
+    public function test_free_text_message_reaches_the_moderators_bell(): void
+    {
+        [$owner, $room] = $this->createPlaylistWithRoom();
+        $player = User::factory()->create(['created_at' => now()->subMonths(3)]);
+
+        app(TrackSuggestionSubmissionService::class)->submit($room, $player, [], "Pourquoi il n'y a plus de rap des années 90 dans ce salon, c'est vraiment dommage");
+
+        $notification = $owner->unreadNotifications()->sole();
+        $this->assertSame(TrackSuggestionToReview::class, $notification->type);
+        $this->assertSame('message', $notification->data['kind']);
     }
 
     /**
