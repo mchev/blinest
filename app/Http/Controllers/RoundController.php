@@ -19,6 +19,12 @@ use Illuminate\Support\Facades\Auth;
 
 class RoundController extends Controller
 {
+    /**
+     * Slack granted to the client clock over the server clock (broadcast latency,
+     * audio loading, second-precision start timestamp).
+     */
+    private const CLIENT_CLOCK_TOLERANCE_SECONDS = 3;
+
     public function pause(Round $round)
     {
         (Auth::user()->hasRoomControl($round->room))
@@ -87,6 +93,7 @@ class RoundController extends Controller
             ], 400);
         }
 
+        $currentTime = $this->effectiveAnswerTime($round, $currentTime);
         $speedBonus = ($currentTime < ($trackDuration * 0.18));
 
         // Updates the words array
@@ -190,7 +197,7 @@ class RoundController extends Controller
                     $round->id,
                     $user->id,
                     $track->id,
-                    $request->input('currentTime'),
+                    $currentTime,
                     null, // position sera calculée à la fin du round
                     $score,
                     $answer->id // answer_id pour recoupements
@@ -243,7 +250,7 @@ class RoundController extends Controller
                     'track_id' => $track->id,
                     'answers' => $answers,
                     'total' => $totalScore,
-                    'time' => $request->input('currentTime'),
+                    'time' => $currentTime,
                 ]));
             }
 
@@ -253,7 +260,7 @@ class RoundController extends Controller
                     'name' => $user->name,
                     'id' => $user->id,
                     'photo' => $user->photo,
-                    'time' => $request->input('currentTime'),
+                    'time' => $currentTime,
                 ]));
             }
         } elseif (! empty($duplicateAnswers)) {
@@ -280,6 +287,21 @@ class RoundController extends Controller
     {
         $round->loadMissing('room');
         app(RoomParticipationService::class)->ensureCanParticipate($round->room);
+    }
+
+    /**
+     * The client clock can be frozen by pausing the audio (e.g. media keys), so it is
+     * never trusted to be earlier than the time really elapsed since the track started.
+     */
+    private function effectiveAnswerTime(Round $round, float $clientTime): float
+    {
+        if (! $round->current_track_started_at) {
+            return $clientTime;
+        }
+
+        $serverElapsed = $round->current_track_started_at->diffInSeconds(now());
+
+        return max($clientTime, $serverElapsed - self::CLIENT_CLOCK_TOLERANCE_SECONDS);
     }
 
     private function isCurrentTrack(Round $round, Track $track): bool
