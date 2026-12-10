@@ -8,52 +8,43 @@ use App\Http\Requests\StoreMessageReactionRequest;
 use App\Models\Message;
 use App\Models\MessageReaction;
 use App\Services\Chat\MessageReactionService;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 
 class MessageReactionController extends Controller
 {
     public function __construct(private MessageReactionService $reactions) {}
 
-    public function index(Message $message): JsonResponse
-    {
-        return response()->json([
-            'reactions' => $this->reactions->groupedReactions($message),
-            'userReaction' => $this->reactions->userReaction($message, auth()->user()),
-        ]);
-    }
-
+    /**
+     * Toggle the given emoji for the current user. Each emoji is independent, so a user may leave several reactions.
+     */
     public function store(StoreMessageReactionRequest $request, Message $message): JsonResponse
     {
-        $user = $request->user();
-        $emoji = $request->string('emoji')->toString();
+        $attributes = [
+            'message_id' => $message->id,
+            'user_id' => $request->user()->id,
+            'emoji' => $request->string('emoji')->toString(),
+        ];
 
-        $reaction = MessageReaction::query()
-            ->where('message_id', $message->id)
-            ->where('user_id', $user->id)
-            ->where('emoji', $emoji)
-            ->first();
+        $removed = MessageReaction::query()->where($attributes)->delete() > 0;
 
-        if ($reaction) {
-            $reaction->delete();
-
-            $reactions = $this->reactions->groupedReactions($message->fresh());
-            $userReaction = $this->reactions->userReaction($message->fresh(), $user);
-            broadcast(new MessageReactionUpdated($message->id, $reactions, $userReaction));
-
-            return response()->json(['removed' => true]);
+        if (! $removed) {
+            try {
+                MessageReaction::query()->create($attributes);
+            } catch (UniqueConstraintViolationException) {
+                // A concurrent request already added it: the end state is the one asked for.
+            }
         }
 
-        MessageReaction::query()->create([
-            'message_id' => $message->id,
-            'user_id' => $user->id,
-            'emoji' => $emoji,
+        $message->unsetRelation('reactions');
+        $reactions = $this->reactions->groupedReactions($message);
+
+        broadcast(new MessageReactionUpdated($message, $reactions));
+
+        return response()->json([
+            'added' => ! $removed,
+            'removed' => $removed,
+            'reactions' => $reactions,
         ]);
-
-        $freshMessage = $message->fresh();
-        $reactions = $this->reactions->groupedReactions($freshMessage);
-        $userReaction = $emoji;
-        broadcast(new MessageReactionUpdated($message->id, $reactions, $userReaction));
-
-        return response()->json(['added' => true]);
     }
 }

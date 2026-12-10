@@ -3,8 +3,6 @@
 namespace App\Services\Chat;
 
 use App\Models\Message;
-use App\Models\User;
-use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 
 class MessageReactionService
 {
@@ -16,6 +14,7 @@ class MessageReactionService
         $message->loadMissing('reactions.user');
 
         return $message->reactions
+            ->filter(fn ($reaction) => $reaction->user !== null)
             ->groupBy('emoji')
             ->map(function ($group) {
                 return [
@@ -29,44 +28,5 @@ class MessageReactionService
             })
             ->values()
             ->all();
-    }
-
-    public function userReaction(Message $message, ?User $user): ?string
-    {
-        if ($user === null) {
-            return null;
-        }
-
-        $message->loadMissing('reactions');
-
-        return $message->reactions->firstWhere('user_id', $user->id)?->emoji;
-    }
-
-    /**
-     * @param  array<string, mixed>  $payload
-     * @return array<string, mixed>
-     */
-    public function appendSummary(array $payload, Message $message, ?User $viewer): array
-    {
-        $payload['reactions'] = $this->groupedReactions($message);
-        $payload['user_reaction'] = $this->userReaction($message, $viewer);
-
-        return $payload;
-    }
-
-    /**
-     * @param  iterable<Message>  $messages
-     */
-    public function eagerLoad(iterable $messages): EloquentCollection
-    {
-        $collection = $messages instanceof EloquentCollection
-            ? $messages
-            : new EloquentCollection(collect($messages)->all());
-
-        if ($collection->isNotEmpty()) {
-            $collection->loadMissing(['reactions.user']);
-        }
-
-        return $collection;
     }
 }

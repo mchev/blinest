@@ -2,40 +2,36 @@
 
 namespace App\Events;
 
+use App\Models\Message;
 use Illuminate\Broadcasting\InteractsWithSockets;
-use Illuminate\Broadcasting\PrivateChannel;
+use Illuminate\Broadcasting\PresenceChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
+use Illuminate\Contracts\Broadcasting\ShouldRescue;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-class MessageReactionUpdated implements ShouldBroadcastNow
+class MessageReactionUpdated implements ShouldBroadcastNow, ShouldRescue
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
-    public $messageId;
+    /**
+     * @param  list<array{emoji: string, count: int, users: list<array{id: int, name: string}>}>  $reactions
+     */
+    public function __construct(public Message $message, public array $reactions) {}
 
-    public $reactions;
-
-    public $userReaction;
-
-    public function __construct($messageId, $reactions, $userReaction = null)
+    public function broadcastOn(): PresenceChannel
     {
-        $this->messageId = $messageId;
-        $this->reactions = $reactions;
-        $this->userReaction = $userReaction;
+        return new PresenceChannel($this->message->channel);
     }
 
-    public function broadcastOn()
-    {
-        return new PrivateChannel('chat.message.'.$this->messageId);
-    }
-
-    public function broadcastWith()
+    /**
+     * @return array{messageId: int, reactions: list<array{emoji: string, count: int, users: list<array{id: int, name: string}>}>}
+     */
+    public function broadcastWith(): array
     {
         return [
-            'messageId' => $this->messageId,
+            'messageId' => $this->message->id,
             'reactions' => $this->reactions,
-            'userReaction' => $this->userReaction,
         ];
     }
 }

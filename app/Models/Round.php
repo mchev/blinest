@@ -33,6 +33,14 @@ class Round extends Model
         'current_track_started_at',
     ];
 
+    /**
+     * Milliseconds are kept for current_track_started_at (the speed bonus depends on it);
+     * second-precision columns simply round them.
+     *
+     * @var string
+     */
+    protected $dateFormat = 'Y-m-d H:i:s.v';
+
     protected function casts(): array
     {
         return [
@@ -98,7 +106,7 @@ class Round extends Model
         $this->increment('current');
 
         // Eager load track with audio attribute
-        $track = Track::with('answers')->find($trackId);
+        $track = Track::with('answers.type')->find($trackId);
 
         if (! $track) {
             Log::error('Track not found', [
@@ -111,64 +119,90 @@ class Round extends Model
         }
 
         if ($track->provider === 'youtube' || $track->provider === 'local') {
-            // Record the timestamp when the track starts playing
-            try {
-                $this->update(['current_track_started_at' => now()]);
-            } catch (\Exception $e) {
-                // Column might not exist yet, log and continue
-                Log::warning('Could not update current_track_started_at: '.$e->getMessage());
-            }
-            broadcast(new TrackPlayed($this, $track));
-            broadcast(new RoomPublicState($this->room));
-            ProcessTrackPlayed::dispatch($this)
-                ->delay(now()->addSeconds($this->room->track_duration));
+            $this->startTrack($track);
 
             return;
         }
 
-        // Get audio URL without making additional queries
-        $audioUrl = $track->audio;
-        if (! $audioUrl) {
-            Log::info('Missing audio URL for track', [
-                'track_id' => $trackId,
-                'round_id' => $this->id,
-            ]);
+        if (! $this->hasPlayableAudio($track)) {
             ProcessDeletedTrack::dispatch($track);
             $this->playNextTrack();
 
             return;
+        }
+
+        $this->startTrack($track);
+    }
+
+    /**
+     * Announce the track slightly ahead of its start, so every player receives the event and loads
+     * the audio in time: everyone hears the first note together, whatever their latency.
+     */
+    private function startTrack(Track $track): void
+    {
+        $startsAt = now()->addMilliseconds((int) config('blinest.track_start_lead_ms'));
+
+        $this->update(['current_track_started_at' => $startsAt]);
+
+        // Scheduled first: the round goes on even if a broadcast fails.
+        ProcessTrackPlayed::dispatch($this)
+            ->delay($startsAt->copy()->addSeconds($this->room->track_duration));
+
+        broadcast(new TrackPlayed($this, $track));
+        broadcast(new RoomPublicState($this->room));
+    }
+
+    /**
+     * Only the first bytes are fetched: downloading the whole preview delayed every track.
+     */
+    private function hasPlayableAudio(Track $track): bool
+    {
+        $audioUrl = $track->audio;
+
+        if (! $audioUrl) {
+            Log::info('Missing audio URL for track', [
+                'track_id' => $track->id,
+                'round_id' => $this->id,
+            ]);
+
+            return false;
         }
 
         try {
-            $response = Http::retry(3, 100)->timeout(3)->get($audioUrl);
+            return Http::retry(2, 100, throw: false)
+                ->timeout(3)
+                ->withHeaders(['Range' => 'bytes=0-1023'])
+                ->get($audioUrl)
+                ->successful();
+        } catch (ConnectionException) {
+            return false;
+        } catch (\Throwable $exception) {
+            Log::warning('Could not check track audio', [
+                'track_id' => $track->id,
+                'error' => $exception->getMessage(),
+            ]);
 
-            if ($response->successful()) {
-                // Track is valid, record timestamp and broadcast
-                try {
-                    $this->update(['current_track_started_at' => now()]);
-                } catch (\Exception $e) {
-                    // Column might not exist yet, log and continue
-                    Log::warning('Could not update current_track_started_at: '.$e->getMessage());
-                }
-                broadcast(new TrackPlayed($this, $track));
-                broadcast(new RoomPublicState($this->room));
-                ProcessTrackPlayed::dispatch($this)
-                    ->delay(now()->addSeconds($this->room->track_duration));
-            } else {
-                // Handle HTTP error responses (404, 403, 500, etc.)
-                ProcessDeletedTrack::dispatch($track);
-                $this->playNextTrack();
-            }
-
-        } catch (ConnectionException $e) {
-            // Handle connection errors (timeout, DNS failure, etc.)
-            ProcessDeletedTrack::dispatch($track);
-            $this->playNextTrack();
-        } catch (\Exception $e) {
-            // Handle other unexpected errors
-            ProcessDeletedTrack::dispatch($track);
-            $this->playNextTrack();
+            return false;
         }
+    }
+
+    /**
+     * What players need about the round: never the room model (its password, its live counters).
+     *
+     * @return array<string, mixed>
+     */
+    public function broadcastPayload(): array
+    {
+        return [
+            'id' => $this->id,
+            'room_id' => $this->room_id,
+            'user_id' => $this->user_id,
+            'current' => $this->current,
+            'tracks' => $this->tracks,
+            'is_playing' => (bool) $this->is_playing,
+            'finished_at' => $this->finished_at?->toIso8601String(),
+            'current_track_started_at' => $this->current_track_started_at?->format('Y-m-d\TH:i:s.vP'),
+        ];
     }
 
     public function isPlaying()

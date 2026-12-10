@@ -124,6 +124,42 @@ class RoundAnswerSubmissionTest extends TestCase
         Event::assertDispatched(NewScore::class, fn (NewScore $event): bool => $event->score['answers'][0]['speedBonus'] === true);
     }
 
+    public function test_answer_is_rejected_before_the_track_has_started(): void
+    {
+        Event::fake([NewScore::class, UserHasFoundAllTheAnswers::class]);
+
+        [$round, $track, $player] = $this->createRoundWithArtistAndTitleAnswers();
+        $round->update(['current_track_started_at' => now()->addSeconds(1)]);
+
+        $response = $this->actingAs($player)->postJson(route('rounds.track.check', [$round, $track]), [
+            'text' => 'Daft Punk',
+            'words' => [],
+            'currentTime' => 0.0,
+        ]);
+
+        $response->assertStatus(409);
+        $response->assertJson(['error' => 'track_not_started']);
+        Event::assertNotDispatched(NewScore::class);
+    }
+
+    public function test_answer_is_accepted_when_the_player_clock_is_slightly_ahead_of_the_start(): void
+    {
+        Event::fake([NewScore::class, UserHasFoundAllTheAnswers::class]);
+        $this->freezeTime();
+
+        [$round, $track, $player] = $this->createRoundWithArtistAndTitleAnswers();
+        $round->update(['current_track_started_at' => now()->addMilliseconds(100)]);
+
+        $response = $this->actingAs($player)->postJson(route('rounds.track.check', [$round, $track]), [
+            'text' => 'Daft Punk',
+            'words' => [],
+            'currentTime' => 0.1,
+        ]);
+
+        $response->assertOk();
+        $this->assertCount(1, $response->json('good_answers'));
+    }
+
     public function test_answer_is_rejected_when_current_time_exceeds_room_track_duration(): void
     {
         [$round, $track, $player] = $this->createRoundWithArtistAndTitleAnswers();

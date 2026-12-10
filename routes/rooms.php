@@ -18,6 +18,11 @@ Route::middleware(['auth'])->group(function () {
     Route::post('rooms/{room}/presence-left', [RoomController::class, 'presenceLeft'])
         ->name('rooms.presence.left')
         ->middleware('throttle:10,1,room-presence-left');
+
+    // Chat resync after a lost WebSocket connection
+    Route::get('rooms/{room}/messages', [RoomMessageController::class, 'index'])
+        ->middleware('throttle:chat-sync')
+        ->name('rooms.messages.index');
 });
 
 Route::middleware(['auth', 'logout.banned', 'not.guest'])->group(function () {

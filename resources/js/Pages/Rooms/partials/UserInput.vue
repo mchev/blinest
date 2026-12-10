@@ -13,6 +13,10 @@ const props = defineProps({
   currentTime: Number,
   initialTrack: Object,
   initialRound: Object,
+  startedTrackId: {
+    type: [Number, String],
+    default: null,
+  },
 })
 
 const input = ref(null)
@@ -38,7 +42,10 @@ const __ = (key, replace = {}) => {
 
   return result
 }
-const inputDisabled = computed(() => !track.value || !round.value)
+/** Answers are accepted only once the track really started for this player (synchronised start). */
+const isWaitingForTrackStart = computed(() => !!track.value && !!round.value && props.startedTrackId !== track.value.id)
+const inputDisabled = computed(() => !track.value || !round.value || isWaitingForTrackStart.value)
+const inputPlaceholder = computed(() => (isWaitingForTrackStart.value ? __('Get ready…') : __('Any idea?')))
 const autoFocus = ref(localStorage.getItem('autoFocus') !== 'false')
 const answerSounds = ref(localStorage.getItem('answerSounds') !== 'false')
 const userHasInteracted = ref(false)
@@ -67,9 +74,9 @@ const attemptAutoFocus = () => {
     return
   }
 
-  if (input.value && !inputDisabled.value) {
+  if (input.value && track.value) {
     requestAnimationFrame(() => {
-      if (input.value && !inputDisabled.value && autoFocus.value && !userHasInteracted.value) {
+      if (input.value && track.value && autoFocus.value && !userHasInteracted.value) {
         if (document.activeElement !== input.value) {
           input.value.focus()
           if (!text.value || text.value.length === 0) {
@@ -225,7 +232,7 @@ const check = () => {
 
   nextTick(() => {
     requestAnimationFrame(() => {
-      if (input.value && !inputDisabled.value) {
+      if (input.value) {
         input.value.focus()
       }
     })
@@ -269,7 +276,7 @@ onMounted(() => {
       round.value = e.round
       track.value = e.track
       answers.value = []
-      text.value = ''
+      // Keep what was typed during the countdown: the player submits it as soon as the track starts.
       words.value = []
       userHasInteracted.value = false
       attemptAutoFocus()
@@ -323,7 +330,7 @@ const isAnswerFlashing = (answerId) => flashingAnswerIds.value.includes(answerId
 
         <div class="room-input-wrap" :class="feedbackWrapClass">
           <div class="room-input-field">
-            <input ref="input" v-model="text" type="text" class="room-input" :placeholder="__('Any idea?')" :aria-label="__('Any idea?')" tabindex="0" @paste.prevent="pastedAnswer" @drop.prevent="pastedAnswer" @focus="onInputInteract" @click="onInputInteract" @keydown="onInputKeydown" @compositionstart="isComposing = true" @compositionend="isComposing = false" @keydown.enter.prevent="check" autocomplete="off" maxlength="255" :disabled="inputDisabled" />
+            <input ref="input" v-model="text" type="text" class="room-input" :placeholder="inputPlaceholder" :aria-label="__('Any idea?')" :aria-disabled="inputDisabled" tabindex="0" @paste.prevent="pastedAnswer" @drop.prevent="pastedAnswer" @focus="onInputInteract" @click="onInputInteract" @keydown="onInputKeydown" @compositionstart="isComposing = true" @compositionend="isComposing = false" @keydown.enter.prevent="check" autocomplete="off" maxlength="255" />
           </div>
 
           <div class="room-input-actions">

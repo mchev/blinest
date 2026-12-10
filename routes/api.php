@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\MessageReactionController;
+use App\Http\Controllers\Api\ServerTimeController;
 use App\Http\Controllers\Api\UserController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -16,6 +17,9 @@ use Illuminate\Support\Facades\Route;
 |
 */
 
+// Clock sync for the synchronised track start
+Route::get('/time', ServerTimeController::class)->name('api.time');
+
 Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
     return $request->user();
 });
@@ -25,6 +29,5 @@ Route::middleware('auth:sanctum')->group(function () {
         ->name('users');
 
     // Réactions sur les messages
-    Route::get('/messages/{message}/reactions', [MessageReactionController::class, 'index']);
     Route::post('/messages/{message}/reactions', [MessageReactionController::class, 'store']);
 });

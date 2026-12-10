@@ -4,6 +4,7 @@ use App\Models\Room;
 use App\Models\RoundStanding;
 use App\Models\User;
 use App\Services\Donations\DonorPerkService;
+use App\Services\Rooms\RoomParticipationService;
 use Illuminate\Support\Facades\Broadcast;
 
 /*
@@ -65,16 +66,15 @@ Broadcast::channel('rooms.{room}', function (User $user, Room $room) {
     ], $user);
 });
 
-Broadcast::channel('chat-room.{id}', function ($user) {
+Broadcast::channel('chat-room.{room}', function (User $user, Room $room) {
+    if ($room->password && ! app(RoomParticipationService::class)->hasAccess($room, $user)) {
+        return false;
+    }
+
     return [
         'id' => $user->id,
         'name' => $user->name,
-        'team' => $user->team,
+        'is_guest' => $user->isGuest(),
         'photo' => $user->photo,
     ];
-});
-
-// Canal pour les réactions sur un message du chat
-Broadcast::channel('chat.message.{messageId}', function ($user, $messageId) {
-    return (bool) $user;
 });

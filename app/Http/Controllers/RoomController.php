@@ -16,7 +16,7 @@ use App\Rules\Reserved;
 use App\Seo\RoomHead;
 use App\Seo\SeoLandingHtml;
 use App\Services\Auth\GuestAuthService;
-use App\Services\Donations\DonorPerkService;
+use App\Services\Chat\ChatMessagePresenter;
 use App\Services\RoomPresenceService;
 use App\Services\Rooms\OfficialRoomRegistry;
 use App\Services\Rooms\RoomContentService;
@@ -179,11 +179,9 @@ class RoomController extends Controller
                 'is_chat_active' => $room->is_chat_active,
                 'is_autostart' => $room->is_autostart,
                 'is_random' => $room->is_random,
-                'password' => $room->password,
-                'latest_messages' => app(DonorPerkService::class)->enrichMessagesForChat(
-                    $room->messages()->whereDate('created_at', '>=', now()->subHours(2))->orderByDesc('created_at')->limit(30)->get(),
-                    $request->user(),
-                ),
+                // Only the room moderators edit it from this page (options form).
+                'password' => $room->moderators->contains('id', $request->user()?->id) ? $room->password : null,
+                'latest_messages' => $room->is_chat_active ? app(ChatMessagePresenter::class)->latestForRoom($room) : [],
                 'pause_between_tracks' => $room->pause_between_tracks,
                 'pause_between_rounds' => $room->pause_between_rounds,
                 'tracks_count' => $tracksCount,
@@ -252,7 +250,7 @@ class RoomController extends Controller
         Head::title(__('Edit Room'));
 
         return Inertia::render('Rooms/Edit', [
-            'room' => $room,
+            'room' => $room->makeVisible('password'),
             'categories' => Category::orderBy('name')->get(),
             'available_playlists' => $available_playlists,
         ]);
@@ -398,7 +396,7 @@ class RoomController extends Controller
             $currentTrackIndex = $currentRound->current ?? 0;
             if ($currentTrackIndex > 0 && isset($tracks[$currentTrackIndex - 1])) {
                 $trackId = $tracks[$currentTrackIndex - 1];
-                $track = Track::with('answers')->find($trackId);
+                $track = Track::with('answers.type')->find($trackId);
 
                 if ($track) {
                     // Calculate elapsed time since track started
@@ -414,7 +412,7 @@ class RoomController extends Controller
                             'id' => $currentRound->id,
                             'current' => $currentRound->current,
                             'is_playing' => $currentRound->is_playing,
-                            'current_track_started_at' => $currentRound->current_track_started_at?->toIso8601String(),
+                            'current_track_started_at' => $currentRound->current_track_started_at?->format('Y-m-d\TH:i:s.vP'),
                             'tracks' => $roundTracksOrdered,
                         ],
                         'track' => [
@@ -425,7 +423,7 @@ class RoomController extends Controller
                             'answers' => $track->answers->map(function ($answer) {
                                 return [
                                     'id' => $answer->id,
-                                    'name' => $answer->type->name,
+                                    'name' => $answer->type?->name,
                                 ];
                             }),
                         ],

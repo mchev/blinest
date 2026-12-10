@@ -32,7 +32,12 @@ class Room extends Model
         'subscriptions',
     ];
 
-    protected $hidden = ['discord_webhook_url'];
+    /**
+     * The password only goes to the pages that edit it (makeVisible): models are also serialised into broadcasts.
+     *
+     * @var list<string>
+     */
+    protected $hidden = ['discord_webhook_url', 'password'];
 
     protected $casts = [
         'is_playing' => 'boolean',
@@ -97,6 +102,10 @@ class Room extends Model
         return $this->is_playing;
     }
 
+    /**
+     * Players connected to the room chat (the chat component joins `presence-chat-room.{id}` for every
+     * player, even when hidden). Autostart (ProcessRoundFinished) relies on it being above zero.
+     */
     public function subscriptions(): Attribute
     {
         return Attribute::make(
@@ -107,11 +116,11 @@ class Room extends Model
 
                         $channelInfo = $broadcastManager
                             ->getPusher()
-                            ->get('/channels/'.'private-chat-room.'.$this->id, [
-                                'info' => 'subscription_count',
+                            ->get('/channels/presence-chat-room.'.$this->id, [
+                                'info' => 'user_count',
                             ]);
 
-                        return $channelInfo->subscription_count ?? 0;
+                        return $channelInfo->user_count ?? 0;
                     } catch (\Exception $e) {
                         Log::error('Error fetching subscription count for room '.$this->id.': '.$e->getMessage());
 
@@ -242,6 +251,26 @@ class Room extends Model
         }
 
         return $payload;
+    }
+
+    /**
+     * Game settings players need during a round; a moderator may change them between tracks.
+     *
+     * @return array<string, mixed>
+     */
+    public function gameSettingsPayload(): array
+    {
+        return [
+            'id' => $this->id,
+            'is_playing' => (bool) $this->is_playing,
+            'is_autostart' => (bool) $this->is_autostart,
+            'is_random' => (bool) $this->is_random,
+            'is_chat_active' => (bool) $this->is_chat_active,
+            'track_duration' => (int) $this->track_duration,
+            'tracks_by_round' => (int) $this->tracks_by_round,
+            'pause_between_tracks' => (int) $this->pause_between_tracks,
+            'pause_between_rounds' => (int) $this->pause_between_rounds,
+        ];
     }
 
     /**

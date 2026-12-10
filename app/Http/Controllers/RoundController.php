@@ -67,6 +67,11 @@ class RoundController extends Controller
             return response()->json(['error' => $error], 409);
         }
 
+        // Nobody can have heard the track yet: such an answer is a guess (or a cheat), not a reflex.
+        if ($this->trackHasNotStartedYet($round)) {
+            return response()->json(['error' => 'track_not_started'], 409);
+        }
+
         // Validate
         $request->validate([
             'text' => 'required|string|min:1|max:255',
@@ -302,6 +307,17 @@ class RoundController extends Controller
         $serverElapsed = $round->current_track_started_at->diffInSeconds(now());
 
         return max($clientTime, $serverElapsed - self::CLIENT_CLOCK_TOLERANCE_SECONDS);
+    }
+
+    private function trackHasNotStartedYet(Round $round): bool
+    {
+        if (! $round->current_track_started_at) {
+            return false;
+        }
+
+        $tolerance = (int) config('blinest.early_answer_tolerance_ms');
+
+        return now()->addMilliseconds($tolerance)->lt($round->current_track_started_at);
     }
 
     private function isCurrentTrack(Round $round, Track $track): bool

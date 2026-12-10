@@ -4,30 +4,31 @@ namespace App\Events;
 
 use App\Models\Message;
 use Illuminate\Broadcasting\InteractsWithSockets;
-use Illuminate\Broadcasting\PrivateChannel;
+use Illuminate\Broadcasting\PresenceChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
+use Illuminate\Contracts\Broadcasting\ShouldRescue;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-class MessageReported implements ShouldBroadcastNow
+class MessageReported implements ShouldBroadcastNow, ShouldRescue
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
-    public $message;
+    public function __construct(public Message $message) {}
 
-    /**
-     * Create a new event instance.
-     */
-    public function __construct(Message $message)
+    public function broadcastOn(): PresenceChannel
     {
-        $this->message = $message->load('user');
+        return new PresenceChannel($this->message->channel);
     }
 
     /**
-     * Get the channels the event should broadcast on.
+     * @return array{id: int, reports: int}
      */
-    public function broadcastOn(): PrivateChannel
+    public function broadcastWith(): array
     {
-        return new PrivateChannel($this->message->channel);
+        return [
+            'id' => $this->message->id,
+            'reports' => (int) $this->message->totalDownvotes(),
+        ];
     }
 }

@@ -29,7 +29,7 @@ class ChatModerationTest extends TestCase
             ->post($this->messageStoreUrl($room), [
                 'body' => 'Hello everyone',
             ])
-            ->assertNoContent();
+            ->assertCreated();
 
         $this->assertDatabaseHas('messages', [
             'user_id' => $user->id,
@@ -45,7 +45,7 @@ class ChatModerationTest extends TestCase
             ->post($this->messageStoreUrl($room), [
                 'body' => '😂',
             ])
-            ->assertNoContent();
+            ->assertCreated();
 
         $this->assertDatabaseHas('messages', [
             'user_id' => $user->id,
@@ -61,7 +61,7 @@ class ChatModerationTest extends TestCase
             ->post($this->messageStoreUrl($room), [
                 'body' => '👍',
             ])
-            ->assertNoContent();
+            ->assertCreated();
 
         $this->actingAs($user)
             ->post($this->messageStoreUrl($room), [
@@ -80,7 +80,7 @@ class ChatModerationTest extends TestCase
             ->post($this->messageStoreUrl($room), [
                 'body' => 'Promo message',
             ])
-            ->assertNoContent();
+            ->assertCreated();
 
         $this->actingAs($user)
             ->post($this->messageStoreUrl($room), [
@@ -99,11 +99,11 @@ class ChatModerationTest extends TestCase
 
         $this->actingAs($user)
             ->post($this->messageStoreUrl($room), ['body' => 'First'])
-            ->assertNoContent();
+            ->assertCreated();
 
         $this->actingAs($user)
             ->post($this->messageStoreUrl($room), ['body' => 'Second'])
-            ->assertNoContent();
+            ->assertCreated();
 
         $this->actingAs($user)
             ->post($this->messageStoreUrl($room), ['body' => 'Third'])
@@ -146,6 +146,7 @@ class ChatModerationTest extends TestCase
                 'is_active' => true,
                 'is_featured' => false,
                 'deleted_at' => null,
+                'password' => null,
             ]);
         });
 
@@ -153,11 +154,11 @@ class ChatModerationTest extends TestCase
 
         $this->actingAs($user)
             ->post($this->messageStoreUrl($rooms[0]), ['body' => $spamMessage])
-            ->assertNoContent();
+            ->assertCreated();
 
         $this->actingAs($user)
             ->post($this->messageStoreUrl($rooms[1]), ['body' => $spamMessage])
-            ->assertNoContent();
+            ->assertCreated();
 
         $this->actingAs($user)
             ->post($this->messageStoreUrl($rooms[2]), ['body' => $spamMessage])
@@ -185,6 +186,7 @@ class ChatModerationTest extends TestCase
                 'is_active' => true,
                 'is_featured' => false,
                 'deleted_at' => null,
+                'password' => null,
             ]);
 
             $room->moderators()->attach($moderator->id);
@@ -196,11 +198,11 @@ class ChatModerationTest extends TestCase
 
         $this->actingAs($moderator)
             ->post($this->messageStoreUrl($rooms[0]), ['body' => $message])
-            ->assertNoContent();
+            ->assertCreated();
 
         $this->actingAs($moderator)
             ->post($this->messageStoreUrl($rooms[1]), ['body' => $message])
-            ->assertNoContent();
+            ->assertCreated();
 
         $this->assertFalse($moderator->fresh()->isBanned());
         $this->assertDatabaseCount('messages', 2);
@@ -221,6 +223,7 @@ class ChatModerationTest extends TestCase
             'is_active' => true,
             'is_featured' => false,
             'deleted_at' => null,
+            'password' => null,
         ]);
 
         return [$user, $room];

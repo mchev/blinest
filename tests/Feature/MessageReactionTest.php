@@ -86,7 +86,7 @@ class MessageReactionTest extends TestCase
                 ->where('room.latest_messages.0.reactions', fn ($reactions) => collect($reactions)->contains(
                     fn ($reaction) => $reaction['emoji'] === '👍' && $reaction['count'] === 1
                 ))
-                ->where('room.latest_messages.0.user_reaction', '👍')
+                ->where('room.latest_messages.0.reactions.0.users.0.id', $viewer->id)
             );
     }
 

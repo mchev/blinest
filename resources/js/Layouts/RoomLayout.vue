@@ -1,5 +1,6 @@
 <script setup>
 import FlashMessages from '@/Components/FlashMessages.vue'
+import UpdateAvailableButton from '@/Components/UpdateAvailableButton.vue'
 import Navbar from '@/Components/Navbar.vue'
 import SkipLink from '@/Components/SkipLink.vue'
 import MobileBottomNav from '@/Components/MobileBottomNav.vue'
@@ -28,5 +29,6 @@ useAutoAdsLayoutGuard(layoutRoot)
       </div>
     </div>
     <MobileBottomNav />
+    <UpdateAvailableButton />
   </div>
 </template>

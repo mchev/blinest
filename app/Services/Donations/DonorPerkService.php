@@ -4,9 +4,7 @@ namespace App\Services\Donations;
 
 use App\Enums\DonorPerk;
 use App\Models\Donation;
-use App\Models\Message;
 use App\Models\User;
-use App\Services\Chat\MessageReactionService;
 
 class DonorPerkService
 {
@@ -109,44 +107,5 @@ class DonorPerkService
         $payload['is_supporter'] = $perks !== [];
 
         return $payload;
-    }
-
-    /**
-     * @param  iterable<Message>  $messages
-     * @return list<array<string, mixed>>
-     */
-    public function enrichMessagesForChat(iterable $messages, ?User $viewer = null): array
-    {
-        $messages = app(MessageReactionService::class)->eagerLoad($messages);
-
-        if ($messages->isEmpty()) {
-            return [];
-        }
-
-        $userIds = $messages
-            ->pluck('user.id')
-            ->filter()
-            ->unique()
-            ->values()
-            ->all();
-
-        $perkMap = $this->perkMapForUserIds($userIds);
-        $reactionService = app(MessageReactionService::class);
-
-        return $messages
-            ->map(function (Message $message) use ($perkMap, $viewer, $reactionService): array {
-                $payload = $message->toArray();
-
-                if (isset($payload['user']['id'])) {
-                    $payload['user'] = $this->enrichUserPayloadWithMap(
-                        $payload['user'],
-                        (int) $payload['user']['id'],
-                        $perkMap,
-                    );
-                }
-
-                return $reactionService->appendSummary($payload, $message, $viewer);
-            })
-            ->all();
     }
 }

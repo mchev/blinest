@@ -20,6 +20,7 @@ import RoomSeoPanel from './partials/RoomSeoPanel.vue'
 import RoomRankings from './partials/RoomRankings.vue'
 import PublisherSlot from '@/Components/PublisherSlot.vue'
 import { useAdsDisabled } from '@/composables/useAdsDisabled'
+import { syncServerClock } from '@/serverClock'
 
 const props = defineProps({
   room: {
@@ -304,7 +305,8 @@ onMounted(() => {
         } else if (status === 'connected') {
           connectionState.value = 'connected'
           if (previousStatus === 'disconnected' || previousStatus === 'failed') {
-            resyncRoomAfterReconnect()
+            // A long disconnection often means a sleeping device: its clock may have moved.
+            syncServerClock().finally(resyncRoomAfterReconnect)
           }
         } else if (status === 'disconnected' || status === 'failed') {
           connectionState.value = 'reconnecting'

@@ -29,13 +29,14 @@ class BannedUserMessageCleanupTest extends TestCase
                 'is_active' => true,
                 'is_featured' => false,
                 'deleted_at' => null,
+                'password' => null,
             ]);
         });
 
         foreach ($rooms as $room) {
             $this->actingAs($user)
                 ->post("/rooms/{$room->id}/message", ['body' => 'Spam message '.$room->id])
-                ->assertNoContent();
+                ->assertCreated();
         }
 
         $this->assertDatabaseCount('messages', 2);
@@ -71,6 +72,7 @@ class BannedUserMessageCleanupTest extends TestCase
                 'is_active' => true,
                 'is_featured' => false,
                 'deleted_at' => null,
+                'password' => null,
             ]);
         });
 
@@ -78,11 +80,11 @@ class BannedUserMessageCleanupTest extends TestCase
 
         $this->actingAs($user)
             ->post("/rooms/{$rooms[0]->id}/message", ['body' => $spamMessage])
-            ->assertNoContent();
+            ->assertCreated();
 
         $this->actingAs($user)
             ->post("/rooms/{$rooms[1]->id}/message", ['body' => $spamMessage])
-            ->assertNoContent();
+            ->assertCreated();
 
         $this->actingAs($user)
             ->post("/rooms/{$rooms[2]->id}/message", ['body' => $spamMessage])

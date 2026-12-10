@@ -105,7 +105,7 @@ class RoomController extends AdminController
         Head::title(__('Edit Room'));
 
         return Inertia::render('Admin/Rooms/Edit', [
-            'room' => $room->makeVisible(['discord_webhook_url']),
+            'room' => $room->makeVisible(['discord_webhook_url', 'password']),
             'categories' => Category::orderBy('name')->get(),
             'moderators' => $room->moderators,
             'playlists' => $room->playlists,

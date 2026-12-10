@@ -79,6 +79,31 @@ const tabPanelId = (tabId) => `room-hud-panel-${tabId}`
 
 const isTabActive = (tabId) => selectedTab.value === tabId
 
+/**
+ * Unread chat activity while another tab is shown, so a mention is not missed.
+ */
+const unreadChatCount = ref(0)
+const hasUnreadMention = ref(false)
+
+const onChatActivity = () => {
+  if (!isTabActive('chat')) {
+    unreadChatCount.value++
+  }
+}
+
+const onChatMentioned = () => {
+  if (!isTabActive('chat')) {
+    hasUnreadMention.value = true
+  }
+}
+
+watch(selectedTab, (tabId) => {
+  if (tabId === 'chat') {
+    unreadChatCount.value = 0
+    hasUnreadMention.value = false
+  }
+})
+
 const selectTab = (tabId) => {
   if (selectedTab.value === tabId) {
     return
@@ -137,6 +162,7 @@ const onTabKeydown = (event, index) => {
           <Icon v-else-if="tab.id === 'playlist'" name="playlist" class="h-full w-full" />
         </span>
         <span class="room-mobile-hud__tab-label">{{ tab.label }}</span>
+        <span v-if="tab.id === 'chat' && (hasUnreadMention || unreadChatCount > 0)" class="room-mobile-hud__tab-badge" :class="{ 'room-mobile-hud__tab-badge--mention': hasUnreadMention }" :aria-label="hasUnreadMention ? t('You were mentioned') : t(':count new messages', { count: unreadChatCount })">{{ hasUnreadMention ? '@' : unreadChatCount > 9 ? '9+' : unreadChatCount }}</span>
       </button>
     </div>
 
@@ -146,7 +172,7 @@ const onTabKeydown = (event, index) => {
       </div>
 
       <div v-if="room.is_chat_active" :id="tabPanelId('chat')" role="tabpanel" :aria-labelledby="tabButtonId('chat')" :aria-hidden="!isTabActive('chat')" :class="panelClass('chat')">
-        <Chat :room="room" embedded />
+        <Chat :room="room" embedded @activity="onChatActivity" @mentioned="onChatMentioned" />
       </div>
 
       <div :id="tabPanelId('playlist')" role="tabpanel" :aria-labelledby="tabButtonId('playlist')" :aria-hidden="!isTabActive('playlist')" :class="panelClass('playlist')">

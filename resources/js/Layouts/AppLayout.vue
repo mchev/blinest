@@ -1,6 +1,7 @@
 <script setup>
 import { defineAsyncComponent } from 'vue'
 import FlashMessages from '@/Components/FlashMessages.vue'
+import UpdateAvailableButton from '@/Components/UpdateAvailableButton.vue'
 import Navbar from '@/Components/Navbar.vue'
 import MobileBottomNav from '@/Components/MobileBottomNav.vue'
 import Footer from '@/Components/Footer.vue'
@@ -35,5 +36,6 @@ const PublisherSlot = defineAsyncComponent({
       </div>
     </div>
     <MobileBottomNav />
+    <UpdateAvailableButton />
   </div>
 </template>

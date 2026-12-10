@@ -4,6 +4,7 @@ import Logo from '@/Components/Logo.vue'
 import Dropdown from '@/Components/Dropdown.vue'
 import AdminMenu from '@/Components/AdminMenu.vue'
 import FlashMessages from '@/Components/FlashMessages.vue'
+import UpdateAvailableButton from '@/Components/UpdateAvailableButton.vue'
 import UserDropdown from '@/Components/UserDropdown.vue'
 import LanguageSwitcher from '@/Components/LanguageSwitcher.vue'
 
@@ -56,5 +57,6 @@ defineProps({
         </div>
       </div>
     </div>
+    <UpdateAvailableButton />
   </div>
 </template>

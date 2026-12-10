@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AppVersionController;
 use App\Http\Controllers\FAQController;
 use App\Http\Controllers\LocalTrackController;
 use App\Http\Controllers\Moderation\BannedUserController;
@@ -229,6 +230,11 @@ Route::middleware(['auth', 'logout.banned', 'not.guest'])->group(function () {
         ->name('tracks.upvote');
 
 }); // End Auth/Banned middleware
+
+// Asset version, so open pages can tell they run an old build after a deployment
+Route::get('app-version', AppVersionController::class)
+    ->middleware('throttle:app-version')
+    ->name('app.version');
 
 // Room scores — accessible to guests too
 Route::get('rooms/{room}/scores', [RankingController::class, 'roomScores'])

@@ -6,65 +6,45 @@ use App\Models\Round;
 use App\Models\Track;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PresenceChannel;
-use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
+use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
+use Illuminate\Contracts\Broadcasting\ShouldRescue;
 use Illuminate\Foundation\Events\Dispatchable;
-use Illuminate\Queue\SerializesModels;
 
-class TrackPlayed implements ShouldBroadcast
+/**
+ * Sent right away (never queued): players start the track at `starts_at`, server time, a moment after this event.
+ */
+class TrackPlayed implements ShouldBroadcastNow, ShouldRescue
 {
-    use Dispatchable, InteractsWithSockets, SerializesModels;
+    use Dispatchable, InteractsWithSockets;
 
-    public $room;
-
-    public $round;
-
-    public $track;
+    public function __construct(public Round $round, public Track $track) {}
 
     /**
-     * Create a new event instance.
-     */
-    public function __construct(Round $round, Track $track)
-    {
-        $this->round = $round;
-        $this->round->load('room');
-        $this->room = $round->room;
-        $this->track = [
-            'id' => $track->id,
-            'provider' => $track->provider,
-            'preview_url' => $track->preview_url,
-            'audio' => $track->audio,
-            'hint' => $track->hint,
-            'answers' => $track->answers->map(function ($answer) {
-                return [
-                    'id' => $answer->id,
-                    'name' => $answer->type->name,
-                ];
-            }),
-        ];
-    }
-
-    /**
-     * Get the data to broadcast.
+     * @return array<string, mixed>
      */
     public function broadcastWith(): array
     {
-        $roundData = $this->round->toArray();
-
-        // Include the track start timestamp
-        if ($this->round->current_track_started_at) {
-            $roundData['current_track_started_at'] = $this->round->current_track_started_at->toIso8601String();
-        }
+        $startsAt = $this->round->current_track_started_at;
 
         return [
-            'round' => $roundData,
-            'room' => $this->room->toArray(),
-            'track' => $this->track,
+            'round' => $this->round->broadcastPayload(),
+            'room' => $this->round->room->gameSettingsPayload(),
+            'track' => [
+                'id' => $this->track->id,
+                'provider' => $this->track->provider,
+                'preview_url' => $this->track->preview_url,
+                'audio' => $this->track->audio,
+                'hint' => $this->track->hint,
+                'answers' => $this->track->answers->map(fn ($answer): array => [
+                    'id' => $answer->id,
+                    'name' => $answer->type?->name,
+                ])->all(),
+            ],
+            'starts_at' => $startsAt?->format('Y-m-d\TH:i:s.vP'),
+            'starts_in_ms' => $startsAt ? max(0, (int) round(now()->diffInMilliseconds($startsAt))) : 0,
         ];
     }
 
-    /**
-     * Get the channels the event should broadcast on.
-     */
     public function broadcastOn(): PresenceChannel
     {
         return new PresenceChannel('rooms.'.$this->round->room_id);

@@ -39,7 +39,15 @@ class RoundFinished implements ShouldBroadcast
         $teamsPodium = $this->round->teamsPodium();
 
         return [
-            'round' => $this->round->load('room'),
+            'round' => [
+                ...$this->round->broadcastPayload(),
+                'room' => [
+                    'id' => $this->round->room->id,
+                    'name' => $this->round->room->name,
+                    'slug' => $this->round->room->slug,
+                    'photo' => $this->round->room->photo,
+                ],
+            ],
             'users_podium' => $usersPodium,
             'teams_podium' => $teamsPodium,
         ];

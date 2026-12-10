@@ -7,13 +7,17 @@ use App\Models\Track;
 use App\Services\Tracks\TrackAnswerCacheService;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PresenceChannel;
-use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
+use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
+use Illuminate\Contracts\Broadcasting\ShouldRescue;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
 
-class TrackEnded implements ShouldBroadcast
+/**
+ * Sent right away (never queued) from the job that ends the track.
+ */
+class TrackEnded implements ShouldBroadcastNow, ShouldRescue
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
@@ -60,22 +64,26 @@ class TrackEnded implements ShouldBroadcast
         $nextTrackId = ! $isLastTrack && isset($tracks[$this->round->current])
             ? (int) $tracks[$this->round->current]
             : null;
-        $nextTrackPreviewUrl = null;
         $nextTrackAudioUrl = null;
 
         if ($nextTrackId !== null) {
             $nextTrack = Track::query()->find($nextTrackId);
-            $nextTrackPreviewUrl = $nextTrack?->preview_url;
-            $nextTrackAudioUrl = $nextTrack?->audio;
+
+            // A YouTube video id names the song: never hand it out before the track starts (it cannot be preloaded anyway).
+            if ($nextTrack !== null && $nextTrack->provider !== 'youtube') {
+                $nextTrackAudioUrl = $nextTrack->audio;
+            }
         }
 
         $payload = [
-            'round' => $this->round->toArray(),
+            'round' => $this->round->broadcastPayload(),
             'next_track_at' => $isLastTrack
                 ? null
-                : now()->addSeconds((int) $room->pause_between_tracks)->toIso8601String(),
-            'next_track_id' => $nextTrackId,
-            'next_track_preview_url' => $nextTrackPreviewUrl,
+                : now()
+                    ->addSeconds((int) $room->pause_between_tracks)
+                    ->addMilliseconds((int) config('blinest.track_start_lead_ms'))
+                    ->format('Y-m-d\\TH:i:s.vP'),
+            'next_track_id' => $nextTrackAudioUrl !== null ? $nextTrackId : null,
             'next_track_audio_url' => $nextTrackAudioUrl,
         ];
 

@@ -2,6 +2,7 @@
 import { ref, onMounted, computed, onBeforeUnmount, watch } from 'vue'
 import axios from 'axios'
 import UserGestureModal from '@/Components/UserGestureModal.vue'
+import { localTrackStart, serverTimeToLocal, syncServerClock, syncServerClockIfStale } from '@/serverClock'
 
 const props = defineProps({
   room: {
@@ -27,7 +28,7 @@ const props = defineProps({
   },
 })
 
-const emit = defineEmits(['track:played', 'track:ended', 'track:paused', 'track:stopped', 'track:currentTime'])
+const emit = defineEmits(['track:played', 'track:started', 'track:ended', 'track:paused', 'track:stopped', 'track:currentTime'])
 
 // Core player state
 const audio = ref(new Audio())
@@ -61,6 +62,70 @@ const preloadedTrackId = ref(null)
 const preloadedAudioUrl = ref(null)
 const roundState = ref(props.initialRound)
 
+// --- Synchronised start: every player starts the track at the same server instant ---
+
+/** Below this gap, seeking would only cause an audible glitch. */
+const SYNC_SEEK_THRESHOLD_SECONDS = 0.35
+/** A playing track this far from the shared clock is re-aligned (e.g. after a reconnection). */
+const RESYNC_DRIFT_SECONDS = 1
+
+let trackStartLocalMs = null
+let startTimer = null
+let isStartDeferredByPause = false
+
+const elapsedSinceTrackStart = () => (trackStartLocalMs === null ? 0 : Math.max(0, (Date.now() - trackStartLocalMs) / 1000))
+
+/** Where playback should be right now: the shared clock when known, else the requested start. */
+const targetPlaybackTime = () => (trackStartLocalMs !== null ? elapsedSinceTrackStart() : pendingStartTime.value)
+
+const clearScheduledStart = () => {
+  clearTimeout(startTimer)
+  startTimer = null
+}
+
+const beginPlayback = () => {
+  startTimer = null
+  isStartDeferredByPause = false
+  clearInterval(countdownInterval.value)
+  countdowning.value = false
+  emit('track:started', track.value)
+  play(elapsedSinceTrackStart())
+}
+
+/**
+ * Start `track.value` at a local instant: wait for it while loading the audio, or catch up when late.
+ *
+ * @param {number} startLocalMs
+ */
+const startTrackAt = (startLocalMs) => {
+  clearScheduledStart()
+  trackStartLocalMs = startLocalMs
+
+  const delay = startLocalMs - Date.now()
+
+  if (delay <= 40) {
+    beginPlayback()
+
+    return
+  }
+
+  waitingForNextTrack.value = true
+  startCountdownTo(startLocalMs)
+
+  // The audio loads during the wait, so the first note plays on time.
+  if (!isYoutubeTrack.value && track.value?.audio && preloadedTrackId.value !== track.value.id) {
+    preloadNextTrack(track.value.audio, track.value.id)
+  }
+
+  startTimer = setTimeout(beginPlayback, delay)
+}
+
+const onVisibilityChange = () => {
+  if (!document.hidden) {
+    syncServerClockIfStale()
+  }
+}
+
 // Volume handling
 const volume = ref(parseFloat(localStorage.getItem('volume') || '1'))
 watch(volume, (newVolume) => {
@@ -74,7 +139,7 @@ watch(volume, (newVolume) => {
 const triggerUserGesture = async () => {
   try {
     // Preserve the startTime if we're joining mid-track
-    const preservedTime = pendingStartTime.value > 0 ? pendingStartTime.value : 0
+    const preservedTime = targetPlaybackTime() > SYNC_SEEK_THRESHOLD_SECONDS ? targetPlaybackTime() : 0
     await audio.value.play()
     audio.value.pause()
     // Only reset to 0 if we don't have a startTime to preserve
@@ -149,12 +214,12 @@ const initYoutubePlayer = (videoId, startTime = 0) => {
       onReady: (event) => {
         youtubePlayer.value = event.target
         youtubePlayer.value.setVolume(volume.value * 100)
-        // Set start time if provided
-        if (startTime > 0) {
-          youtubePlayer.value.seekTo(startTime, true)
-          currentTime.value = startTime
-          // Update percent based on startTime
-          const calculatedPercent = (100 / props.room.track_duration) * (startTime + 0.25)
+        // The iframe takes a while to load: catch up with the shared clock rather than the requested start.
+        const liveStartTime = trackStartLocalMs !== null ? elapsedSinceTrackStart() : startTime
+        if (liveStartTime > SYNC_SEEK_THRESHOLD_SECONDS) {
+          youtubePlayer.value.seekTo(liveStartTime, true)
+          currentTime.value = liveStartTime
+          const calculatedPercent = (100 / props.room.track_duration) * (liveStartTime + 0.25)
           percent.value = Math.min(100, Math.round(calculatedPercent))
         }
         loading.value = false
@@ -259,10 +324,11 @@ const play = async (startTime = 0) => {
       audio.value.muted = false
       audio.value.volume = volume.value
 
-      if (startTime > 0) {
+      const liveStartTime = targetPlaybackTime()
+      if (liveStartTime > SYNC_SEEK_THRESHOLD_SECONDS) {
         try {
-          audio.value.currentTime = startTime
-          currentTime.value = startTime
+          audio.value.currentTime = liveStartTime
+          currentTime.value = liveStartTime
         } catch (e) {
           // handleCanPlayThrough may apply startTime
         }
@@ -338,6 +404,7 @@ const setupEventListeners = () => {
 }
 
 const cleanup = () => {
+  clearScheduledStart()
   stop()
 
   // Clean up Echo listeners only (do not Echo.leave - Show.vue owns the presence subscription)
@@ -351,6 +418,7 @@ const cleanup = () => {
   }
 
   window.removeEventListener('volume-localstorage-changed', handleVolumeChange)
+  document.removeEventListener('visibilitychange', onVisibilityChange)
   removeAudioEventListeners()
   clearInterval(countdownInterval.value)
   clearInterval(progressInterval.value)
@@ -361,9 +429,11 @@ const handleVolumeChange = (event) => {
 }
 
 const handleTrackPlayed = (e) => {
+  const receivedAt = Date.now()
+
   // Prevent playing the same track multiple times
-  if (track.value && track.value.id === e.track.id && isPlaying.value) {
-    return // Already playing this track
+  if (track.value && track.value.id === e.track.id && (isPlaying.value || startTimer)) {
+    return
   }
   track.value = e.track
   if (e.round) {
@@ -380,7 +450,13 @@ const handleTrackPlayed = (e) => {
     })
   }
 
-  play()
+  startTrackAt(
+    localTrackStart({
+      startsAt: e.starts_at ?? e.round?.current_track_started_at ?? null,
+      startsInMs: e.starts_in_ms ?? 0,
+      receivedAt,
+    }),
+  )
 }
 
 const clearPreloadState = () => {
@@ -406,6 +482,8 @@ const preloadNextTrack = (audioUrl, trackId) => {
 }
 
 const handleTrackEnded = (e) => {
+  clearScheduledStart()
+  trackStartLocalMs = null
   usersWithAllAnswers.value = []
   stop()
   waitingForNextTrack.value = true
@@ -516,7 +594,10 @@ const applyStartTime = () => {
 const handleCanPlayThrough = async () => {
   if (waitingForNextTrack.value) return
 
-  const targetStartTime = pendingStartTime.value
+  // This runs on several loading events: only seek when clearly off the shared clock, a seek is audible.
+  const liveTarget = targetPlaybackTime()
+  const isOffSchedule = Math.abs(audio.value.currentTime - liveTarget) > SYNC_SEEK_THRESHOLD_SECONDS
+  const targetStartTime = isOffSchedule && liveTarget > SYNC_SEEK_THRESHOLD_SECONDS ? liveTarget : 0
 
   // Apply the start time BEFORE playing - this is critical
   if (targetStartTime > 0 && audio.value.readyState >= 2) {
@@ -579,9 +660,11 @@ const handleCanPlayThrough = async () => {
       audio.value.addEventListener(
         'play',
         () => {
+          // Playback may only resume much later (user gesture): catch up with the live position.
+          const liveStartTime = targetPlaybackTime()
           try {
-            audio.value.currentTime = targetStartTime
-            currentTime.value = targetStartTime
+            audio.value.currentTime = liveStartTime
+            currentTime.value = liveStartTime
             pendingStartTime.value = 0
           } catch (e) {
             console.warn('Could not apply startTime on play event:', e)
@@ -612,6 +695,13 @@ const handleAudioEnded = () => {
 }
 
 const pause = () => {
+  if (startTimer) {
+    clearScheduledStart()
+    isStartDeferredByPause = true
+    clearInterval(countdownInterval.value)
+    countdowning.value = false
+  }
+
   if (isYoutubeTrack.value) {
     youtubePlayer.value?.pauseVideo()
   } else {
@@ -622,6 +712,12 @@ const pause = () => {
 }
 
 const resume = async () => {
+  if (isStartDeferredByPause) {
+    beginPlayback()
+
+    return
+  }
+
   if (isYoutubeTrack.value) {
     youtubePlayer.value?.playVideo()
   } else {
@@ -649,27 +745,32 @@ const stop = async () => {
   emit('track:stopped', track.value)
 }
 
-const startCountdown = (nextTrackAt = null) => {
-  const pauseSeconds = parseInt(props.room.pause_between_tracks, 10)
-  let remaining = pauseSeconds
+/**
+ * @param {number} targetLocalMs local instant the countdown reaches zero
+ */
+const startCountdownTo = (targetLocalMs) => {
+  const tick = () => {
+    countdown.value = Math.max(0, Math.ceil((targetLocalMs - Date.now()) / 1000))
 
-  if (nextTrackAt) {
-    remaining = Math.max(0, Math.ceil((new Date(nextTrackAt).getTime() - Date.now()) / 1000))
-  }
-
-  countdown.value = remaining
-  countdowning.value = true
-
-  clearInterval(countdownInterval.value)
-
-  countdownInterval.value = setInterval(() => {
     if (countdown.value <= 0) {
       clearInterval(countdownInterval.value)
       countdowning.value = false
-    } else {
-      countdown.value--
     }
-  }, 1000)
+  }
+
+  clearInterval(countdownInterval.value)
+  countdowning.value = true
+  tick()
+  countdownInterval.value = setInterval(tick, 250)
+}
+
+const startCountdown = (nextTrackAt = null) => {
+  const pauseSeconds = parseInt(props.room.pause_between_tracks, 10)
+  const fallback = Date.now() + pauseSeconds * 1000
+  const fromServerClock = serverTimeToLocal(nextTrackAt)
+
+  // The device clock may be far off: only the synced server clock is trusted, and only within reason.
+  startCountdownTo(fromServerClock !== null && Math.abs(fromServerClock - fallback) < 5000 ? fromServerClock : fallback)
 }
 
 const startYoutubeProgress = () => {
@@ -692,62 +793,63 @@ const markerPositionStyle = (user) => {
   }
 }
 
-// Watch for initialTrack to be set (in case it's set after mount)
+/**
+ * Join a track that is already running (or about to start): align on the shared clock.
+ *
+ * @param {object} newTrack
+ * @param {number} elapsedSeconds server-computed position, used when the clocks are not synced
+ */
+const joinTrackInProgress = (newTrack, elapsedSeconds) => {
+  track.value = newTrack
+  loading.value = false
+  waitingForNextTrack.value = false
+  startTrackAt(
+    localTrackStart({
+      startsAt: props.initialRound?.current_track_started_at ?? null,
+      elapsedSeconds,
+    }),
+  )
+}
+
+// Tracks given after mount: joining mid-track, or a re-sync after a reconnection.
 watch(
   () => [props.initialTrack, props.initialStartTime],
-  (newValue, oldValue) => {
-    // Safely destructure newValue and oldValue
-    const [newTrack, newStartTime] = newValue || [null, null]
-    const [oldTrack, oldStartTime] = oldValue || [null, null]
-
-    // If initialTrack was null and is now set (joining mid-track after mount)
-    // This is the key case: we mounted without a track, now we have one
-    if (!oldTrack && newTrack && hasHandledInitialTrack.value) {
-      track.value = newTrack
-      const startTime = newStartTime || 0
-      waitingForNextTrack.value = false
-      loading.value = false
-      play(startTime)
+  ([newTrack, newStartTime]) => {
+    // The initial values are handled by onMounted, once the audio element is ready.
+    if (!hasHandledInitialTrack.value || !newTrack) {
       return
     }
 
-    // Play if we have a new track and:
-    // 1. We don't have a track yet, OR
-    // 2. The track ID has changed (new track)
-    const shouldPlay = newTrack && (!track.value || (track.value && track.value.id !== newTrack.id))
+    if (!track.value || track.value.id !== newTrack.id) {
+      joinTrackInProgress(newTrack, newStartTime || 0)
 
-    if (shouldPlay) {
-      track.value = newTrack
-      const startTime = newStartTime || 0
-      waitingForNextTrack.value = false
-      loading.value = false
-      play(startTime)
-    } else if (newTrack && track.value && track.value.id === newTrack.id && newStartTime !== oldStartTime && newStartTime !== currentTime.value) {
-      // If it's the same track but the start time changed (e.g., a re-sync)
-      play(newStartTime) // Re-play from the new start time
+      return
+    }
+
+    // Same track: only re-align when it clearly drifted, a seek is audible.
+    const expectedStart = localTrackStart({ startsAt: props.initialRound?.current_track_started_at ?? null, elapsedSeconds: newStartTime || 0 })
+    const expectedTime = (Date.now() - expectedStart) / 1000
+
+    if (isPlaying.value && Math.abs(expectedTime - currentTime.value) > RESYNC_DRIFT_SECONDS) {
+      trackStartLocalMs = expectedStart
+      play(elapsedSinceTrackStart())
     }
   },
-  { immediate: true, deep: true },
-) // immediate: true to catch initial values
+  { deep: true },
+)
 
 onMounted(() => {
   initializeAudio()
   setupEventListeners()
+  document.addEventListener('visibilitychange', onVisibilityChange)
+  syncServerClock()
 
-  // If we have an initial track at mount time, play it immediately
+  hasHandledInitialTrack.value = true
+
   if (props.initialTrack) {
-    track.value = props.initialTrack
-    const startTime = props.initialStartTime || 0
-    hasHandledInitialTrack.value = true
-    waitingForNextTrack.value = false
-    loading.value = false
-    play(startTime)
+    joinTrackInProgress(props.initialTrack, props.initialStartTime || 0)
   } else {
-    // If no initial track at mount, mark as handled and wait for watcher to catch it
-    hasHandledInitialTrack.value = true
     waitingForNextTrack.value = true
-    // The watcher with immediate: true will catch it if it's set synchronously
-    // Otherwise it will catch it when joining() sets it
   }
 })
 

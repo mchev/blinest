@@ -26,4 +26,19 @@ return [
 
     'discord_invite_url' => env('DISCORD_INVITE_URL', 'https://discord.gg/EN8bMKr2w'),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Synchronised track start
+    |--------------------------------------------------------------------------
+    |
+    | A track is announced slightly before it starts, so every player gets the
+    | event and loads the audio in time to hear the first note at the same
+    | moment. Answers sent more than the tolerance before the start are refused.
+    |
+    */
+
+    'track_start_lead_ms' => (int) env('BLINEST_TRACK_START_LEAD_MS', 1500),
+
+    'early_answer_tolerance_ms' => 250,
+
 ];

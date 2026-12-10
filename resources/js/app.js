@@ -7,6 +7,7 @@ import { ZiggyVue } from 'ziggy-js'
 import { route as ziggyRoute } from 'ziggy-js'
 import Translation from './translation'
 import { createLocalizedRoute } from './localizedRoute'
+import { startDeploymentRefresh } from './deploymentRefresh'
 
 createInertiaApp({
   serverHead: true,
@@ -22,6 +23,8 @@ createInertiaApp({
     app.config.globalProperties.route = createLocalizedRoute(ziggyRoute)
 
     app.mount(el)
+
+    startDeploymentRefresh(props.initialPage?.version, router)
 
     return app
   },

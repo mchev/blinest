@@ -3,44 +3,32 @@
 namespace App\Events;
 
 use App\Models\Message;
-use App\Services\Donations\DonorPerkService;
+use App\Services\Chat\ChatMessagePresenter;
 use Illuminate\Broadcasting\InteractsWithSockets;
-use Illuminate\Broadcasting\PrivateChannel;
+use Illuminate\Broadcasting\PresenceChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
+use Illuminate\Contracts\Broadcasting\ShouldRescue;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-class NewMessage implements ShouldBroadcastNow
+class NewMessage implements ShouldBroadcastNow, ShouldRescue
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
-    public $message;
+    public function __construct(public Message $message) {}
 
-    /**
-     * Create a new event instance.
-     */
-    public function __construct(Message $message)
+    public function broadcastOn(): PresenceChannel
     {
-        $this->message = $message->load('user');
+        return new PresenceChannel($this->message->channel);
     }
 
     /**
-     * Get the channels the event should broadcast on.
-     */
-    public function broadcastOn(): PrivateChannel
-    {
-        return new PrivateChannel($this->message->channel);
-    }
-
-    /**
-     * @return array<string, mixed>
+     * @return array{message: array<string, mixed>|null}
      */
     public function broadcastWith(): array
     {
-        $enriched = app(DonorPerkService::class)->enrichMessagesForChat([$this->message]);
-
         return [
-            'message' => $enriched[0] ?? $this->message->toArray(),
+            'message' => app(ChatMessagePresenter::class)->presentOne($this->message),
         ];
     }
 }

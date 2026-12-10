@@ -30,4 +30,12 @@ class RoundStarted implements ShouldBroadcast
     {
         return new PresenceChannel('rooms.'.$this->round->room->id);
     }
+
+    /**
+     * @return array{round: array<string, mixed>}
+     */
+    public function broadcastWith(): array
+    {
+        return ['round' => $this->round->broadcastPayload()];
+    }
 }

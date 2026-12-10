@@ -121,6 +121,9 @@ class AppServiceProvider extends ServiceProvider
                 ->by($user?->id ?: ClientIp::from($request));
         });
 
+        RateLimiter::for('app-version', fn (Request $request) => Limit::perMinute(20)->by('app-version:'.($request->user()?->id ?: ClientIp::from($request))));
+
+        RateLimiter::for('chat-sync', fn (Request $request) => Limit::perMinute(20)->by('chat-sync:'.($request->user()?->id ?: ClientIp::from($request))));
     }
 
     public function bootViews(): void

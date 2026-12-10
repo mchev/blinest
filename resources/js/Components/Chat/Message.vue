@@ -1,9 +1,10 @@
 <script setup>
-import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { usePage } from '@inertiajs/vue3'
 import UserAvatar from '@/Components/UserAvatar.vue'
 import { userHasSupporterReactions } from '@/utils/donorPerks'
 import Moderation from './Moderation.vue'
+import { formatMessageTime, splitBodyWithMentions } from './chatText.js'
 
 const props = defineProps({
   room: {
@@ -14,30 +15,75 @@ const props = defineProps({
     type: Object,
     required: true,
   },
+  currentUser: {
+    type: Object,
+    default: null,
+  },
+  canModerate: {
+    type: Boolean,
+    default: false,
+  },
+  actionsRevealed: {
+    type: Boolean,
+    default: false,
+  },
+  reactionPickerOpen: {
+    type: Boolean,
+    default: false,
+  },
+  flashed: {
+    type: Boolean,
+    default: false,
+  },
 })
 
-const moderate = ref(false)
+const emit = defineEmits(['reply', 'mention', 'react', 'jump-to', 'toggle-actions', 'toggle-reaction-picker'])
+
+const page = usePage()
+const moderating = ref(false)
 const reporting = ref(false)
 const reported = ref(false)
-const { auth, publicModerators, chat_reactions: chatReactions } = usePage().props
-const user = auth.user
+const messageRef = ref(null)
+const pickerOpensUpward = ref(false)
 
-const standardEmojis = computed(() => chatReactions?.standard ?? [])
-const supporterEmojis = computed(() => chatReactions?.supporter ?? [])
-const canUseSupporterReactions = computed(() => userHasSupporterReactions(user))
+const standardEmojis = computed(() => page.props.chat_reactions?.standard ?? [])
+const supporterEmojis = computed(() => page.props.chat_reactions?.supporter ?? [])
+const canUseSupporterReactions = computed(() => userHasSupporterReactions(props.currentUser))
 
-const isModerator = computed(() => props.room.moderators.some((x) => x.id === user.id))
-const userIsPublicModerator = computed(() => publicModerators.some((x) => x.id === user.id))
-const isMessageFromPublicModerator = computed(() => publicModerators.some((x) => x.id === props.message.user.id))
-const shouldShowReportButton = computed(() => !isMessageFromPublicModerator.value)
-const isFromModerator = computed(() => props.room.moderators.some((x) => x.id === props.message.user.id))
+const canInteract = computed(() => Boolean(props.currentUser) && !props.currentUser.is_guest)
+const isOwnMessage = computed(() => props.currentUser?.id === props.message.user.id)
+const isFromModerator = computed(() => props.room.moderators.some((moderator) => moderator.id === props.message.user.id))
+const isFromPublicModerator = computed(() => (page.props.publicModerators ?? []).some((moderator) => moderator.id === props.message.user.id))
+const canReport = computed(() => canInteract.value && !isOwnMessage.value && !isFromPublicModerator.value)
 const reportsCount = computed(() => Math.abs(props.message.reports || 0))
 
+const segments = computed(() => splitBodyWithMentions(props.message.body, props.message.mentions))
+// The server renders its own time zone: switch to the viewer's once hydrated, to avoid a hydration mismatch.
+const isHydrated = ref(false)
+onMounted(() => {
+  isHydrated.value = true
+})
+const time = computed(() => (isHydrated.value ? formatMessageTime(props.message) : props.message.time))
+
+const concernsCurrentUser = computed(() => {
+  if (!props.currentUser || isOwnMessage.value) {
+    return false
+  }
+
+  return (props.message.mentions ?? []).some((mention) => mention.id === props.currentUser.id) || props.message.reply_to?.user?.id === props.currentUser.id
+})
+
+const hasReacted = (reaction) => (reaction.users ?? []).some((reactor) => reactor.id === props.currentUser?.id)
+
 const report = async () => {
-  if (reporting.value || reported.value) return
+  if (reporting.value || reported.value) {
+    return
+  }
+
   reporting.value = true
+
   try {
-    await axios.post(`/rooms/${props.room.id}/message/${props.message.id}/report`)
+    await axios.post(route('rooms.message.report', { room: props.room.id, message: props.message.id }))
     reported.value = true
   } catch (error) {
     console.error('Failed to report message:', error)
@@ -46,208 +92,84 @@ const report = async () => {
   }
 }
 
-// --- Réactions ---
-const reactions = ref(props.message.reactions ?? [])
-const userReaction = ref(props.message.user_reaction ?? null)
-const showEmojiPicker = ref(false)
+const onAuthorClick = () => {
+  if (props.canModerate) {
+    moderating.value = true
 
-const hasHydratedReactions = () => Array.isArray(props.message.reactions)
-
-const syncReactionsFromMessage = (message) => {
-  if (!Array.isArray(message?.reactions)) {
     return
   }
 
-  reactions.value = message.reactions
-  userReaction.value = message.user_reaction ?? null
-}
-
-const fetchReactions = async () => {
-  try {
-    const { data } = await axios.get(`/api/messages/${props.message.id}/reactions`)
-    reactions.value = data.reactions || data
-    userReaction.value = data.userReaction || null
-  } catch {
-    // Reactions are optional UI; avoid noisy errors when rate-limited.
+  if (canInteract.value && !isOwnMessage.value) {
+    emit('mention', props.message.user)
   }
 }
 
-const toggleReaction = async (emoji) => {
-  // Si l'utilisateur a déjà réagi avec cet emoji, on retire
-  if (userReaction.value === emoji) {
-    await axios.post(`/api/messages/${props.message.id}/reactions`, { emoji })
-    // toggle off
-  } else {
-    // Si une autre réaction existe, on la retire d'abord
-    if (userReaction.value) {
-      await axios.post(`/api/messages/${props.message.id}/reactions`, { emoji: userReaction.value })
-    }
-    await axios.post(`/api/messages/${props.message.id}/reactions`, { emoji })
+const react = (emoji) => {
+  if (!canInteract.value) {
+    return
   }
-  // La maj se fait via Echo
+
+  emit('react', emoji)
 }
-
-const selectEmoji = (emoji) => {
-  toggleReaction(emoji)
-  showEmojiPicker.value = false
-}
-
-const listenForReactions = () => {
-  if (!window.Echo) return
-  window.Echo.private(`chat.message.${props.message.id}`).listen('MessageReactionUpdated', (e) => {
-    reactions.value = e.reactions
-    userReaction.value = e.userReaction || null
-  })
-}
-
-// --- Click outside directive ---
-function useClickOutside(targetRef, callback) {
-  const handler = (event) => {
-    if (targetRef.value && !targetRef.value.contains(event.target)) {
-      callback()
-    }
-  }
-  onMounted(() => {
-    document.addEventListener('mousedown', handler)
-    document.addEventListener('touchstart', handler)
-  })
-  onUnmounted(() => {
-    document.removeEventListener('mousedown', handler)
-    document.removeEventListener('touchstart', handler)
-  })
-}
-
-const emojiPickerRef = ref(null)
-const messageRef = ref(null)
-const emojiPickerPosition = ref({ top: 'auto', bottom: 'auto' })
-
-useClickOutside(emojiPickerRef, () => {
-  showEmojiPicker.value = false
-})
 
 /**
- * Touch screens have no hover (Tailwind v4 only applies hover: on devices that support it):
- * tapping a message reveals its actions, tapping elsewhere hides them.
+ * Touch screens have no hover: tapping a message reveals its actions.
  */
-const areActionsRevealed = ref(false)
-
-const toggleActionsOnTap = (event) => {
-  if (event.target.closest('button, a, input, textarea')) return
-  areActionsRevealed.value = !areActionsRevealed.value
-}
-
-useClickOutside(messageRef, () => {
-  areActionsRevealed.value = false
-})
-
-// Calculate emoji picker position based on messages container, not viewport
-const calculateEmojiPickerPosition = () => {
-  if (!messageRef.value || !emojiPickerRef.value) return
-
-  // Find the messages container (parent scrollable container)
-  const messagesContainer = messageRef.value.closest('.overflow-y-auto') || messageRef.value.closest('[class*="overflow"]') || null
-
-  if (!messagesContainer) {
-    // Fallback to viewport if container not found
-    const messageRect = messageRef.value.getBoundingClientRect()
-    const viewportHeight = window.innerHeight
-    const pickerHeight = emojiPickerRef.value.offsetHeight || 200
-    const spaceBelow = viewportHeight - messageRect.bottom
-    const spaceAbove = messageRect.top
-    const margin = 20
-
-    if (spaceBelow < pickerHeight + margin && spaceAbove > pickerHeight + margin) {
-      emojiPickerPosition.value = { bottom: '100%', top: 'auto', marginBottom: '8px' }
-    } else {
-      emojiPickerPosition.value = { top: '100%', bottom: 'auto', marginTop: '8px' }
-    }
+const onMessageClick = (event) => {
+  if (event.target.closest('button, a, input, textarea')) {
     return
   }
 
-  // Calculate position relative to messages container
-  const messageRect = messageRef.value.getBoundingClientRect()
-  const containerRect = messagesContainer.getBoundingClientRect()
-  const pickerHeight = emojiPickerRef.value.offsetHeight || 200
-
-  // Calculate space relative to container
-  // Space below = distance from message bottom to container bottom
-  const spaceBelow = containerRect.bottom - messageRect.bottom
-  // Space above = distance from container top to message top
-  const spaceAbove = messageRect.top - containerRect.top
-
-  // Add some margin (20px) for better UX
-  const margin = 20
-
-  // If not enough space below but enough space above, show above
-  if (spaceBelow < pickerHeight + margin && spaceAbove > pickerHeight + margin) {
-    emojiPickerPosition.value = { bottom: '100%', top: 'auto', marginBottom: '8px' }
-  } else {
-    emojiPickerPosition.value = { top: '100%', bottom: 'auto', marginTop: '8px' }
-  }
+  emit('toggle-actions')
 }
 
-// Watch for emoji picker visibility changes
-const toggleEmojiPicker = () => {
-  showEmojiPicker.value = !showEmojiPicker.value
-  if (showEmojiPicker.value) {
-    // Calculate position after Vue updates the DOM
-    nextTick(() => {
-      calculateEmojiPickerPosition()
-    })
-  }
-}
-
-// Handle scroll and resize to recalculate position
-const handleRecalculate = () => {
-  if (showEmojiPicker.value) {
-    calculateEmojiPickerPosition()
-  }
-}
-
-// Watch for emoji picker visibility to add/remove listeners
-watch(showEmojiPicker, (isVisible) => {
-  if (isVisible) {
-    nextTick(() => {
-      calculateEmojiPickerPosition()
-      window.addEventListener('scroll', handleRecalculate, { passive: true })
-      window.addEventListener('resize', handleRecalculate, { passive: true })
-    })
-  } else {
-    window.removeEventListener('scroll', handleRecalculate)
-    window.removeEventListener('resize', handleRecalculate)
-  }
-})
-
+/**
+ * Open the reaction picker upward when the message sits low in the scrollable list.
+ */
 watch(
-  () => props.message,
-  (message) => {
-    syncReactionsFromMessage(message)
+  () => props.reactionPickerOpen,
+  (isOpen) => {
+    if (!isOpen) {
+      return
+    }
+
+    nextTick(() => {
+      const container = messageRef.value?.closest('.chat-messages')
+
+      if (!messageRef.value || !container) {
+        return
+      }
+
+      const messageRect = messageRef.value.getBoundingClientRect()
+      const containerRect = container.getBoundingClientRect()
+
+      pickerOpensUpward.value = containerRect.bottom - messageRect.bottom < 180 && messageRect.top - containerRect.top > 180
+    })
   },
-  { deep: true },
 )
-
-onMounted(() => {
-  if (!hasHydratedReactions()) {
-    fetchReactions()
-  }
-
-  listenForReactions()
-})
-onUnmounted(() => {
-  if (window.Echo) {
-    window.Echo.private(`chat.message.${props.message.id}`).stopListening('MessageReactionUpdated')
-  }
-  // Cleanup scroll and resize listeners
-  window.removeEventListener('scroll', handleRecalculate)
-  window.removeEventListener('resize', handleRecalculate)
-})
 </script>
 
 <template>
-  <div ref="messageRef" class="chat-message group" @click="toggleActionsOnTap">
-    <div class="absolute right-2 top-2 z-20 flex-row gap-1 group-hover:flex" :class="areActionsRevealed || showEmojiPicker ? 'flex' : 'hidden'">
-      <button class="chat-icon-btn text-base" @click="toggleEmojiPicker" title="Réagir" type="button">😊</button>
-      <button v-if="shouldShowReportButton" class="chat-icon-btn disabled:opacity-50" :disabled="reporting" @click="report" :title="reported ? __('Reported') : __('Report this message')" type="button">
+  <article
+    :id="`chat-message-${message.id}`"
+    ref="messageRef"
+    :data-chat-message-id="message.id"
+    class="chat-message group"
+    :class="{
+      'chat-message--concerns-me': concernsCurrentUser,
+      'chat-message--flash': flashed,
+    }"
+    @click="onMessageClick"
+  >
+    <div v-if="canInteract" class="chat-message__actions group-hover:flex" :class="actionsRevealed || reactionPickerOpen ? 'flex' : 'hidden'">
+      <button class="chat-icon-btn" type="button" :title="__('Reply')" :aria-label="__('Reply')" @click="emit('reply')">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="size-4">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3" />
+        </svg>
+      </button>
+      <button v-if="!isOwnMessage" class="chat-icon-btn text-sm font-bold" type="button" :title="__('Mention')" :aria-label="__('Mention')" @click="emit('mention', message.user)">@</button>
+      <button class="chat-icon-btn text-base" type="button" :title="__('React')" :aria-label="__('React')" :aria-expanded="reactionPickerOpen" @click="emit('toggle-reaction-picker')">😊</button>
+      <button v-if="canReport" class="chat-icon-btn disabled:opacity-50" type="button" :disabled="reporting" :title="reported ? __('Reported') : __('Report this message')" :aria-label="reported ? __('Reported') : __('Report this message')" @click="report">
         <svg v-if="!reported" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4 text-brand-primary">
           <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
         </svg>
@@ -256,10 +178,24 @@ onUnmounted(() => {
         </svg>
       </button>
     </div>
+
+    <button v-if="message.reply_to" type="button" class="chat-reply-quote" :disabled="message.reply_to.deleted" @click="emit('jump-to', message.reply_to.id)">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-3 shrink-0" aria-hidden="true">
+        <path stroke-linecap="round" stroke-linejoin="round" d="m15 15 6-6m0 0-6-6m6 6H9a6 6 0 0 0 0 12h3" />
+      </svg>
+      <template v-if="message.reply_to.deleted">
+        <span class="italic">{{ __('Original message deleted') }}</span>
+      </template>
+      <template v-else>
+        <span class="shrink-0 font-semibold" :class="message.reply_to.user.id === currentUser?.id ? 'text-brand-secondary' : 'text-white/70'">{{ message.reply_to.user.name }}</span>
+        <span class="truncate">{{ message.reply_to.body }}</span>
+      </template>
+    </button>
+
     <div class="flex items-start gap-3">
-      <div class="relative">
+      <div class="relative shrink-0">
         <UserAvatar :user="message.user" :img-class="['h-10 w-10 rounded-full border-2 object-cover', isFromModerator ? 'border-brand-accent' : 'border-white/20'].join(' ')" crown-size="sm" />
-        <div v-if="isFromModerator" class="absolute -bottom-1 -right-1 bg-brand-accent p-0.5" title="Room Moderator">
+        <div v-if="isFromModerator" class="absolute -bottom-1 -right-1 bg-brand-accent p-0.5" :title="__('Moderator')">
           <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3 text-white" viewBox="0 0 20 20" fill="currentColor">
             <path fill-rule="evenodd" d="M2.166 4.999A11.954 11.954 0 0010 1.944 11.954 11.954 0 0017.834 5c.11.65.166 1.32.166 2.001 0 5.225-3.34 9.67-8 11.317C5.34 16.67 2 12.225 2 7c0-.682.057-1.35.166-2.001zm11.541 3.708a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
           </svg>
@@ -267,72 +203,47 @@ onUnmounted(() => {
       </div>
 
       <div class="min-w-0 flex-1">
-        <div class="relative mb-1 flex items-center justify-between">
+        <div class="mb-1 flex items-center justify-between">
           <div class="flex items-center gap-2 overflow-hidden">
-            <button
-              v-if="isModerator || userIsPublicModerator"
-              @click="moderate = true"
-              class="truncate text-sm font-bold hover:underline"
-              :class="{
-                'text-brand-accent': isFromModerator,
-                'text-white': !isFromModerator,
-              }"
-            >
+            <button v-if="canModerate || (canInteract && !isOwnMessage)" type="button" class="truncate text-sm font-bold hover:underline" :class="isFromModerator ? 'text-brand-accent' : 'text-white'" :title="canModerate ? __('Moderation') : __('Mention')" @click="onAuthorClick">
               {{ message.user.name }}
             </button>
-            <span
-              v-else
-              class="truncate text-sm font-bold"
-              :class="{
-                'text-brand-accent': isFromModerator,
-                'text-white': !isFromModerator,
-              }"
-            >
+            <span v-else class="truncate text-sm font-bold" :class="isFromModerator ? 'text-brand-accent' : 'text-white'">
               {{ message.user.name }}
             </span>
-            <span v-if="message.user.team_id" class="truncate border border-white/10 bg-brand-midnight px-1.5 py-0.5 text-xs text-white/60">
+            <span v-if="message.user.team" class="truncate border border-white/10 bg-brand-midnight px-1.5 py-0.5 text-xs text-white/60">
               {{ message.user.team.name }}
             </span>
           </div>
           <div class="flex items-center gap-1">
             <span v-if="reportsCount >= 1" class="ml-2 whitespace-nowrap text-xs text-brand-secondary" :title="__('Reports')"> {{ reportsCount }} {{ reportsCount === 1 ? __('Report') : __('Reports') }} </span>
-            <time :datetime="message.timestamp" class="ml-2 whitespace-nowrap text-xs text-white/40">
-              {{ message.time }}
-            </time>
+            <time :datetime="message.created_at" class="ml-2 whitespace-nowrap text-xs text-white/40">{{ time }}</time>
           </div>
         </div>
 
         <p class="whitespace-pre-wrap break-words text-sm leading-relaxed text-white/90">
-          {{ message.body }}
+          <template v-for="(segment, index) in segments" :key="index">
+            <span v-if="segment.mention" class="chat-mention" :class="{ 'chat-mention--me': segment.mention.id === currentUser?.id }">{{ segment.text }}</span>
+            <template v-else>{{ segment.text }}</template>
+          </template>
         </p>
-        <!-- Réactions -->
-        <div class="relative mt-2 flex flex-wrap items-center gap-1">
-          <div v-for="reaction in reactions" :key="reaction.emoji" class="group/emoji relative">
-            <button class="chat-reaction" :class="{ 'chat-reaction--mine': userReaction === reaction.emoji, 'chat-reaction--supporter': supporterEmojis.includes(reaction.emoji) }" @click="toggleReaction(reaction.emoji)" type="button">
+
+        <div v-if="message.reactions?.length" class="mt-2 flex flex-wrap items-center gap-1">
+          <div v-for="reaction in message.reactions" :key="reaction.emoji" class="group/emoji relative">
+            <button type="button" class="chat-reaction" :class="{ 'chat-reaction--mine': hasReacted(reaction), 'chat-reaction--supporter': supporterEmojis.includes(reaction.emoji) }" :disabled="!canInteract" :aria-pressed="hasReacted(reaction)" @click="react(reaction.emoji)">
               <span>{{ reaction.emoji }}</span>
               <span class="text-xs font-medium">{{ reaction.count }}</span>
             </button>
-            <span v-if="reaction.users && reaction.users.length" class="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 -translate-x-1/2 whitespace-nowrap border border-white/10 bg-brand-deep px-2 py-1 text-xs text-white/80 opacity-0 shadow-lg transition-opacity group-hover/emoji:opacity-100">
-              {{ reaction.users.map((u) => u.name).join(', ') }}
+            <span v-if="reaction.users?.length" class="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 -translate-x-1/2 whitespace-nowrap border border-white/10 bg-brand-deep px-2 py-1 text-xs text-white/80 opacity-0 shadow-lg transition-opacity group-hover/emoji:opacity-100">
+              {{ reaction.users.map((reactor) => reactor.name).join(', ') }}
             </span>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- Sélecteur d'emojis flottant -->
-    <div
-      v-if="showEmojiPicker"
-      ref="emojiPickerRef"
-      class="retro-dropdown-panel absolute right-2 z-40 flex flex-wrap gap-1 border border-white/10 bg-brand-deep p-2 shadow-lg"
-      :style="{
-        top: emojiPickerPosition.top,
-        bottom: emojiPickerPosition.bottom,
-        marginTop: emojiPickerPosition.marginTop || '0',
-        marginBottom: emojiPickerPosition.marginBottom || '0',
-      }"
-    >
-      <button v-for="emoji in standardEmojis" :key="emoji" class="text-xl transition-transform hover:scale-125" @click="selectEmoji(emoji)">
+    <div v-if="reactionPickerOpen" class="retro-dropdown-panel absolute right-2 z-40 flex flex-wrap gap-1 border border-white/10 bg-brand-deep p-2 shadow-lg" :class="pickerOpensUpward ? 'bottom-full mb-2' : 'top-full mt-2'">
+      <button v-for="emoji in standardEmojis" :key="emoji" type="button" class="text-xl transition-transform hover:scale-125" @click="react(emoji)">
         {{ emoji }}
       </button>
       <template v-if="supporterEmojis.length">
@@ -340,12 +251,12 @@ onUnmounted(() => {
         <p class="w-full px-1 text-[10px] font-semibold uppercase tracking-wide" :class="canUseSupporterReactions ? 'text-amber-300/90' : 'text-white/35'">
           {{ __('Supporter reactions') }}
         </p>
-        <button v-for="emoji in supporterEmojis" :key="`supporter-${emoji}`" class="text-xl transition-transform" :class="canUseSupporterReactions ? 'hover:scale-125' : 'cursor-not-allowed opacity-40'" :disabled="!canUseSupporterReactions" :title="canUseSupporterReactions ? undefined : __('Supporter reaction emoji locked')" @click="canUseSupporterReactions && selectEmoji(emoji)">
+        <button v-for="emoji in supporterEmojis" :key="`supporter-${emoji}`" type="button" class="text-xl transition-transform" :class="canUseSupporterReactions ? 'hover:scale-125' : 'cursor-not-allowed opacity-40'" :disabled="!canUseSupporterReactions" :title="canUseSupporterReactions ? undefined : __('Supporter reaction emoji locked')" @click="react(emoji)">
           {{ emoji }}
         </button>
       </template>
     </div>
-  </div>
 
-  <Moderation v-if="moderate" :message="message" :room="room" @close="moderate = false" />
+    <Moderation v-if="moderating" :message="message" :room="room" @close="moderating = false" />
+  </article>
 </template>

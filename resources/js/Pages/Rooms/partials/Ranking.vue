@@ -1,6 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue'
-import { TransitionGroup } from 'vue'
+import { ref, computed, watch, onBeforeUnmount, TransitionGroup } from 'vue'
 import { Link, usePage } from '@inertiajs/vue3'
 import Card from '@/Components/Card.vue'
 import Icon from '@/Components/Icon.vue'
@@ -27,7 +26,8 @@ const props = defineProps({
   },
 })
 
-const me = usePage().props.auth.user
+const page = usePage()
+const me = page.props.auth.user
 const showPodiumModal = ref(false)
 
 const sortedUsers = computed(() => {
@@ -50,6 +50,78 @@ function canLinkToProfile(user) {
 function userAnswers(user) {
   return props.roomState?.answersByUser?.[user.id] ?? []
 }
+
+// --- My standing: a reminder when my row is scrolled away, and the only live announcement ---
+
+const scrollContainer = ref(null)
+const myRow = ref(null)
+const isMyRowVisible = ref(true)
+
+/** @type {{ rank: number, score: number } | null} */
+const myStanding = computed(() => {
+  if (!me) {
+    return null
+  }
+
+  const index = sortedUsers.value.findIndex((user) => user.id === me.id)
+
+  return index === -1 ? null : { rank: index + 1, score: userScore(sortedUsers.value[index]) }
+})
+
+const showMyStandingBar = computed(() => myStanding.value !== null && sortedUsers.value.length > 1 && !isMyRowVisible.value)
+
+const setRowRef = (user, element) => {
+  if (me && user.id === me.id) {
+    myRow.value = element
+  }
+}
+
+let rowObserver = null
+
+watch(
+  [myRow, scrollContainer],
+  ([row, container]) => {
+    rowObserver?.disconnect()
+    rowObserver = null
+    isMyRowVisible.value = true
+
+    if (!row || !container || typeof IntersectionObserver === 'undefined') {
+      return
+    }
+
+    rowObserver = new IntersectionObserver(
+      ([entry]) => {
+        isMyRowVisible.value = entry.isIntersecting
+      },
+      { root: container, threshold: 0.6 },
+    )
+    rowObserver.observe(row)
+  },
+  { flush: 'post' },
+)
+
+const scrollToMyRow = () => {
+  myRow.value?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+}
+
+/** Screen readers hear my own rank and score changes, not every row of every player moving. */
+const myStandingAnnouncement = ref('')
+
+watch(
+  () => (myStanding.value ? `${myStanding.value.rank}:${myStanding.value.score}` : null),
+  (current, previous) => {
+    if (!current || !previous || !myStanding.value) {
+      return
+    }
+
+    const template = page.props.language?.['You are #:rank with :score points'] ?? 'You are #:rank with :score points'
+    myStandingAnnouncement.value = template.replace(':rank', myStanding.value.rank).replace(':score', myStanding.value.score)
+  },
+)
+
+onBeforeUnmount(() => {
+  rowObserver?.disconnect()
+})
 </script>
 <template>
   <div :class="{ 'flex h-full min-h-0 flex-col': compact }">
@@ -69,7 +141,7 @@ function userAnswers(user) {
         </div>
       </template>
 
-      <div aria-live="polite" aria-relevant="additions text" aria-atomic="false" class="overflow-y-auto pr-2" :class="compact ? 'room-ranking-scroll--compact min-h-0 flex-1' : 'h-48 sm:h-64 md:h-80 2xl:h-96'" style="scrollbar-width: thin; scrollbar-color: rgb(249 237 105 / 0.4) rgb(26 26 46 / 0.5)">
+      <div ref="scrollContainer" class="overflow-y-auto pr-2" :class="compact ? 'room-ranking-scroll--compact min-h-0 flex-1' : 'h-48 sm:h-64 md:h-80 2xl:h-96'" style="scrollbar-width: thin; scrollbar-color: rgb(249 237 105 / 0.4) rgb(26 26 46 / 0.5)">
         <p v-if="sortedUsers.length === 1" class="py-3 text-center text-sm text-white/60">
           {{ __('Waiting for other players…') }}
         </p>
@@ -77,6 +149,7 @@ function userAnswers(user) {
           <li
             v-for="(user, index) in sortedUsers"
             :key="user.id"
+            :ref="(element) => setRowRef(user, element)"
             class="room-rank-row"
             :class="{
               'room-rank-row--me': me && me.id === user.id,
@@ -147,6 +220,17 @@ function userAnswers(user) {
           </li>
         </component>
       </div>
+
+      <button v-if="showMyStandingBar" type="button" class="room-rank-me-bar" :class="{ 'room-rank-me-bar--compact': compact }" @click="scrollToMyRow">
+        <span class="room-rank-me-bar__rank">#{{ myStanding.rank }}</span>
+        <span class="min-w-0 flex-grow truncate text-left">{{ __('Your position') }}</span>
+        <span class="font-bold text-white">
+          {{ myStanding.score }}
+          <sup class="text-xs text-white/50">{{ __('PTS') }}</sup>
+        </span>
+      </button>
+
+      <span class="sr-only" aria-live="polite" aria-atomic="true">{{ myStandingAnnouncement }}</span>
     </Card>
 
     <PodiumModal v-if="me && showPodiumModal" :room="room" :show="showPodiumModal" @close="showPodiumModal = false" />

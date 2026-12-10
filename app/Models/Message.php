@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
@@ -26,6 +27,16 @@ class Message extends Model
         'user',
     ];
 
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'mentions' => 'array',
+        ];
+    }
+
     protected $appends = [
         'channel',
         'time',
@@ -42,6 +53,11 @@ class Message extends Model
         return $this->belongsTo(Room::class, 'messagable_id');
     }
 
+    public function replyTo(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'reply_to_id');
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class)
@@ -56,9 +72,12 @@ class Message extends Model
         return 'chat-'.$model.'.'.$this->messagable_id;
     }
 
+    /**
+     * Uses the `total_downvotes` aggregate when the query selected it (withTotalDownvotes) to avoid a query per message.
+     */
     public function getReportsAttribute(): int
     {
-        return $this->totalDownvotes();
+        return (int) ($this->attributes['total_downvotes'] ?? $this->totalDownvotes());
     }
 
     public function getTimeAttribute(): string
@@ -70,7 +89,7 @@ class Message extends Model
         return $this->created_at->diffForHumans();
     }
 
-    public function reactions()
+    public function reactions(): HasMany
     {
         return $this->hasMany(MessageReaction::class);
     }
