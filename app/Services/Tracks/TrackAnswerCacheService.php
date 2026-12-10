@@ -47,7 +47,7 @@ class TrackAnswerCacheService
                 'id' => $answer->id,
                 'value' => $answer->value,
                 'type' => [
-                    'name' => $answer->type->name,
+                    'name' => $answer->type?->name,
                 ],
             ])->all(),
         ];
@@ -65,7 +65,7 @@ class TrackAnswerCacheService
                 'aliases' => $answer->aliases,
                 'score' => $answer->score,
                 'answer_type_id' => $answer->answer_type_id,
-                'type_name' => $answer->type->name,
+                'type_name' => $answer->type?->name,
             ])
             ->values()
             ->all();

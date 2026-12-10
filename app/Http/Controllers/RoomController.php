@@ -357,6 +357,8 @@ class RoomController extends Controller
         // Refresh the round to ensure we have the latest current_track_started_at
         if ($currentRound) {
             $currentRound->refresh();
+            // A player arriving in a frozen room restarts it right away (see the scheduled rounds:recover-stalled).
+            $currentRound->setRelation('room', $room)->recoverIfStalled();
         }
 
         $roundTracksOrdered = $currentRound && $currentRound->is_playing

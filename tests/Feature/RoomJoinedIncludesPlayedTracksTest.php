@@ -35,7 +35,7 @@ class RoomJoinedIncludesPlayedTracksTest extends TestCase
     protected function tearDown(): void
     {
         try {
-            Redis::flushall();
+            Redis::flushdb();
         } catch (\Exception $e) {
             // ignore
         }

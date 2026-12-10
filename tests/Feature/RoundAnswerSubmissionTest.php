@@ -30,7 +30,7 @@ class RoundAnswerSubmissionTest extends TestCase
 
         try {
             Redis::ping();
-            Redis::flushall();
+            Redis::flushdb();
         } catch (\Exception $e) {
             $this->markTestSkipped('Redis is not available: '.$e->getMessage());
         }
@@ -39,7 +39,7 @@ class RoundAnswerSubmissionTest extends TestCase
     protected function tearDown(): void
     {
         try {
-            Redis::flushall();
+            Redis::flushdb();
         } catch (\Exception $e) {
             // ignore
         }
@@ -122,6 +122,33 @@ class RoundAnswerSubmissionTest extends TestCase
 
         $response->assertOk();
         Event::assertDispatched(NewScore::class, fn (NewScore $event): bool => $event->score['answers'][0]['speedBonus'] === true);
+    }
+
+    public function test_player_gets_back_only_their_own_found_answers_of_the_round(): void
+    {
+        Event::fake([NewScore::class, UserHasFoundAllTheAnswers::class]);
+
+        [$round, $track, $player, $artistAnswer] = $this->createRoundWithArtistAndTitleAnswers();
+        $round->update(['current_track_started_at' => now()->subSeconds(3)]);
+        $otherPlayer = User::factory()->create();
+        $this->grantRoomParticipation($round->room, $otherPlayer);
+
+        $this->actingAs($player)->postJson(route('rounds.track.check', [$round, $track]), ['text' => 'Daft Punk', 'words' => [], 'currentTime' => 3.0])->assertOk();
+        $this->actingAs($otherPlayer)->postJson(route('rounds.track.check', [$round, $track]), ['text' => 'One More Time', 'words' => [], 'currentTime' => 3.0])->assertOk();
+
+        $this->actingAs($player)->getJson(route('rounds.answers.mine', $round))
+            ->assertOk()
+            ->assertExactJson(['answers' => [(string) $track->id => [['id' => $artistAnswer->id, 'time' => 3.0, 'speedBonus' => true]]]]);
+    }
+
+    public function test_player_cannot_read_their_answers_of_a_password_room_they_have_not_joined(): void
+    {
+        [$round] = $this->createRoundWithArtistAndTitleAnswers();
+        $round->room->update(['password' => 'secret']);
+
+        $this->actingAs(User::factory()->create())
+            ->getJson(route('rounds.answers.mine', $round))
+            ->assertForbidden();
     }
 
     public function test_answer_is_rejected_before_the_track_has_started(): void

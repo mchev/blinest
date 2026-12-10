@@ -374,6 +374,34 @@ class RoundController extends Controller
     }
 
     /**
+     * The answers the player found on each track of the round, so the played tracks history survives a reload.
+     * The speed bonus follows the same rule as check(); the finding order is only known live (NewScore).
+     */
+    public function myAnswers(Request $request, Round $round): JsonResponse
+    {
+        $this->ensureRoundParticipant($round);
+
+        $speedBonusLimit = $round->room->track_duration * 0.18;
+        $answersByTrack = [];
+
+        foreach (app(RoundScoreService::class)->getTracksHistory($round->id, $request->user()->id) as $entry) {
+            if (! isset($entry['answer_id'], $entry['track_id'])) {
+                continue;
+            }
+
+            $time = isset($entry['response_time']) ? round((float) $entry['response_time'], 1) : null;
+
+            $answersByTrack[(int) $entry['track_id']][] = [
+                'id' => (int) $entry['answer_id'],
+                'time' => $time,
+                'speedBonus' => $time !== null && (float) ($entry['score'] ?? 0) > 0 && $time < $speedBonusLimit,
+            ];
+        }
+
+        return response()->json(['answers' => (object) $answersByTrack]);
+    }
+
+    /**
      * The player's votes on this round's tracks: the TrackEnded broadcast is the same for everyone and cannot carry them.
      */
     public function votes(Request $request, Round $round): JsonResponse

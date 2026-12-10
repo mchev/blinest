@@ -27,7 +27,7 @@ class TrackAnswerAliasScoringTest extends TestCase
 
         try {
             Redis::ping();
-            Redis::flushall();
+            Redis::flushdb();
         } catch (\Exception $e) {
             $this->markTestSkipped('Redis is not available: '.$e->getMessage());
         }
@@ -36,7 +36,7 @@ class TrackAnswerAliasScoringTest extends TestCase
     protected function tearDown(): void
     {
         try {
-            Redis::flushall();
+            Redis::flushdb();
         } catch (\Exception $e) {
             // ignore
         }

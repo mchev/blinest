@@ -14,7 +14,7 @@ class RoundScoreServiceAggregationTest extends TestCase
 
         try {
             Redis::ping();
-            Redis::flushall();
+            Redis::flushdb();
         } catch (\Exception $e) {
             $this->markTestSkipped('Redis is not available: '.$e->getMessage());
         }
@@ -23,7 +23,7 @@ class RoundScoreServiceAggregationTest extends TestCase
     protected function tearDown(): void
     {
         try {
-            Redis::flushall();
+            Redis::flushdb();
         } catch (\Exception $e) {
             //
         }

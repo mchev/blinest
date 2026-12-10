@@ -17,6 +17,9 @@ Schedule::command('topusers:weekly')->dailyAt('10:00')->emailOutputOnFailure(con
 // Clean created rounds with no scores
 Schedule::command('rounds:clean')->dailyAt('04:00')->emailOutputOnFailure(config('app.admin_email'));
 
+// Restart rounds whose game loop lost a queued job (players arriving restart them sooner)
+Schedule::command('rounds:recover-stalled')->everyMinute()->withoutOverlapping();
+
 // Clean rounds stucked or unfinished
 Schedule::command('rounds:reset')->hourly()->emailOutputOnFailure(config('app.admin_email'));
 

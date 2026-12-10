@@ -17,6 +17,9 @@
     <env name="DB_DATABASE" value=":memory:"/>
     <env name="MAIL_MAILER" value="array"/>
     <env name="QUEUE_CONNECTION" value="sync"/>
+    <!-- Tests flush Redis: dedicated databases, never the local game, queues and Horizon data. -->
+    <env name="REDIS_DB" value="14"/>
+    <env name="REDIS_CACHE_DB" value="15"/>
     <env name="SESSION_DRIVER" value="array"/>
     <env name="TELESCOPE_ENABLED" value="false"/>
   </php>

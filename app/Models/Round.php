@@ -10,6 +10,7 @@ use App\Events\TrackResumed;
 use App\Jobs\ProcessDeletedTrack;
 use App\Jobs\ProcessRoundFinalization;
 use App\Jobs\ProcessRoundFinished;
+use App\Jobs\ProcessTrackEnded;
 use App\Jobs\ProcessTrackPlayed;
 use App\Services\RoundScoreService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -18,6 +19,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -145,11 +147,63 @@ class Round extends Model
         $this->update(['current_track_started_at' => $startsAt]);
 
         // Scheduled first: the round goes on even if a broadcast fails.
-        ProcessTrackPlayed::dispatch($this)
+        ProcessTrackPlayed::dispatch($this, (int) $this->current)
             ->delay($startsAt->copy()->addSeconds($this->room->track_duration));
 
         broadcast(new TrackPlayed($this, $track));
         broadcast(new RoomPublicState($this->room));
+    }
+
+    /**
+     * Seconds past the expected start of the next track before a round is considered stalled.
+     */
+    public const STALL_GRACE_SECONDS = 10;
+
+    /**
+     * The game runs on a chain of delayed jobs: one lost job (Redis restart, deploy, worker crash) would freeze
+     * the round forever. Restart the missing step once the current track should long have ended.
+     */
+    public function recoverIfStalled(): bool
+    {
+        if (! $this->is_playing || $this->finished_at || ! $this->current_track_started_at) {
+            return false;
+        }
+
+        $this->loadMissing('room');
+        $trackNumber = (int) $this->current;
+        $nextTrackWasDueAt = $this->current_track_started_at->copy()
+            ->addSeconds($this->room->track_duration + $this->room->pause_between_tracks + self::STALL_GRACE_SECONDS);
+
+        if (now()->lt($nextTrackWasDueAt)) {
+            return false;
+        }
+
+        // Several players may join at once: a single recovery per track.
+        if (! Cache::add("round:{$this->id}:track:{$trackNumber}:recovery", true, 60)) {
+            return false;
+        }
+
+        $trackAlreadyEnded = Cache::has(self::trackEndedKey($this->id, $trackNumber));
+
+        Log::warning('Stalled round recovered', [
+            'round_id' => $this->id,
+            'track_number' => $trackNumber,
+            'step' => $trackAlreadyEnded ? 'next_track' : 'end_track',
+        ]);
+
+        $trackAlreadyEnded
+            ? ProcessTrackEnded::dispatch($this, $trackNumber)
+            : ProcessTrackPlayed::dispatch($this, $trackNumber);
+
+        return true;
+    }
+
+    /**
+     * Set once the track has been ended, so a duplicate job never ends it twice.
+     */
+    public static function trackEndedKey(int $roundId, int $trackNumber): string
+    {
+        return "round:{$roundId}:track:{$trackNumber}:ended";
     }
 
     /**

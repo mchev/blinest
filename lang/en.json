@@ -927,5 +927,13 @@
     "Later": "Later",
     "Get ready…": "Get ready…",
     "Your position": "Your position",
-    "You are #:rank with :score points": "You are #:rank with :score points"
+    "You are #:rank with :score points": "You are #:rank with :score points",
+    "Perfect!": "Perfect!",
+    ":found/:total found": ":found/:total found",
+    "Not found": "Not found",
+    "Answers found": "Answers found",
+    "Placing the record on the turntable…": "Placing the record on the turntable…",
+    "Switching to 45 RPM…": "Switching to 45 RPM…",
+    "Lowering the needle…": "Lowering the needle…",
+    "Here it comes!": "Here it comes!"
 }

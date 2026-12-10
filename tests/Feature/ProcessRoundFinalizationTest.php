@@ -32,7 +32,7 @@ class ProcessRoundFinalizationTest extends TestCase
     {
         parent::setUp();
         // Nettoyer Redis avant chaque test
-        Redis::flushall();
+        Redis::flushdb();
         // Mocker les jobs pour éviter les erreurs de broadcast dans UpdateUserLevel
         Bus::fake();
     }
@@ -40,7 +40,7 @@ class ProcessRoundFinalizationTest extends TestCase
     protected function tearDown(): void
     {
         // Nettoyer Redis après chaque test
-        Redis::flushall();
+        Redis::flushdb();
         parent::tearDown();
     }
 

@@ -6,6 +6,7 @@ use App\Events\RoomPublicState;
 use App\Events\TrackEnded;
 use App\Events\TrackPlayed;
 use App\Jobs\ProcessDeletedTrack;
+use App\Jobs\ProcessTrackEnded;
 use App\Jobs\ProcessTrackPlayed;
 use App\Models\AnswerType;
 use App\Models\Category;
@@ -16,6 +17,7 @@ use App\Models\Track;
 use App\Models\TrackAnswer;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -108,6 +110,79 @@ class TrackStartSynchronisationTest extends TestCase
         $this->assertSame($nextAudio->id, $payload['next_track_id']);
     }
 
+    public function test_stalled_round_gets_its_lost_track_end_back_once(): void
+    {
+        Queue::fake();
+        $round = $this->createPlayingRound(startedSecondsAgo: 60);
+
+        $this->artisan('rounds:recover-stalled')->assertSuccessful();
+        $this->assertFalse($round->fresh()->recoverIfStalled());
+
+        Queue::assertPushed(ProcessTrackPlayed::class, 1);
+        Queue::assertPushed(ProcessTrackPlayed::class, fn (ProcessTrackPlayed $job): bool => $job->trackNumber === 1);
+    }
+
+    public function test_stalled_round_whose_track_already_ended_gets_its_next_track_back(): void
+    {
+        Queue::fake();
+        $round = $this->createPlayingRound(startedSecondsAgo: 60);
+        Cache::put(Round::trackEndedKey($round->id, 1), true);
+
+        $this->assertTrue($round->recoverIfStalled());
+
+        Queue::assertPushed(ProcessTrackEnded::class, fn (ProcessTrackEnded $job): bool => $job->trackNumber === 1);
+        Queue::assertNotPushed(ProcessTrackPlayed::class);
+    }
+
+    public function test_round_within_its_track_and_pause_is_not_recovered(): void
+    {
+        Queue::fake();
+        $round = $this->createPlayingRound(startedSecondsAgo: self::TRACK_DURATION + 5);
+
+        $this->assertFalse($round->recoverIfStalled());
+
+        Queue::assertNothingPushed();
+    }
+
+    public function test_duplicate_track_end_jobs_end_the_track_once(): void
+    {
+        Queue::fake();
+        Event::fake([TrackEnded::class]);
+        $round = $this->createPlayingRound(startedSecondsAgo: 30);
+
+        (new ProcessTrackPlayed($round, 1))->handle();
+        (new ProcessTrackPlayed($round->fresh(), 1))->handle();
+
+        Event::assertDispatchedTimes(TrackEnded::class, 1);
+        Queue::assertPushed(ProcessTrackEnded::class, 1);
+    }
+
+    public function test_track_end_job_of_an_earlier_track_does_nothing(): void
+    {
+        Queue::fake();
+        Event::fake([TrackEnded::class]);
+        $round = $this->createPlayingRound(startedSecondsAgo: 30);
+        $round->update(['current' => 2]);
+
+        (new ProcessTrackPlayed($round, 1))->handle();
+
+        Event::assertNotDispatched(TrackEnded::class);
+        Queue::assertNothingPushed();
+    }
+
+    public function test_duplicate_next_track_jobs_never_skip_a_track(): void
+    {
+        Queue::fake();
+        Event::fake([TrackPlayed::class, RoomPublicState::class]);
+        $round = $this->createPlayingRound(startedSecondsAgo: 40);
+
+        (new ProcessTrackEnded($round, 1))->handle();
+        (new ProcessTrackEnded($round->fresh(), 1))->handle();
+
+        $this->assertSame(2, (int) $round->fresh()->current);
+        Event::assertDispatchedTimes(TrackPlayed::class, 1);
+    }
+
     public function test_server_time_is_returned_in_milliseconds(): void
     {
         $this->freezeTime();
@@ -141,6 +216,21 @@ class TrackStartSynchronisationTest extends TestCase
             'current' => 0,
             'tracks' => $trackIds,
         ]);
+    }
+
+    /**
+     * A round on its first track (of three), started the given number of seconds ago.
+     */
+    private function createPlayingRound(int $startedSecondsAgo): Round
+    {
+        $round = $this->createRound([
+            $this->createTrack('youtube')->id,
+            $this->createTrack('youtube')->id,
+            $this->createTrack('youtube')->id,
+        ]);
+        $round->update(['current' => 1, 'current_track_started_at' => now()->subSeconds($startedSecondsAgo)]);
+
+        return $round->fresh();
     }
 
     private function createTrack(string $provider, ?string $previewUrl = null): Track

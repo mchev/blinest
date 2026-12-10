@@ -1634,5 +1634,13 @@
     "Later": "Más tarde",
     "Get ready…": "Prepárate…",
     "Your position": "Tu posición",
-    "You are #:rank with :score points": "Estás #:rank con :score puntos"
+    "You are #:rank with :score points": "Estás #:rank con :score puntos",
+    "Perfect!": "¡Perfecto!",
+    ":found/:total found": ":found/:total encontradas",
+    "Not found": "No encontrada",
+    "Answers found": "Respuestas encontradas",
+    "Placing the record on the turntable…": "Colocando el disco en el tocadiscos…",
+    "Switching to 45 RPM…": "Pasando a 45 revoluciones…",
+    "Lowering the needle…": "Bajando la aguja…",
+    "Here it comes!": "¡Ya suena!"
 }

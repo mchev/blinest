@@ -126,6 +126,31 @@ const onVisibilityChange = () => {
   }
 }
 
+// While the audio loads: a turntable getting ready rather than a plain "Loading".
+const LOADING_STEPS = ['Placing the record on the turntable…', 'Switching to 45 RPM…', 'Lowering the needle…', 'Here it comes!']
+const LOADING_STEP_DURATION_MS = 900
+const loadingStep = ref(0)
+let loadingStepTimer = null
+
+const stopLoadingSteps = () => {
+  clearInterval(loadingStepTimer)
+  loadingStepTimer = null
+}
+
+watch(
+  () => loading.value && !countdowning.value && !error.value,
+  (isLoading) => {
+    stopLoadingSteps()
+    loadingStep.value = 0
+
+    if (isLoading) {
+      loadingStepTimer = setInterval(() => {
+        loadingStep.value = (loadingStep.value + 1) % LOADING_STEPS.length
+      }, LOADING_STEP_DURATION_MS)
+    }
+  },
+)
+
 // Volume handling
 const volume = ref(parseFloat(localStorage.getItem('volume') || '1'))
 watch(volume, (newVolume) => {
@@ -405,6 +430,7 @@ const setupEventListeners = () => {
 
 const cleanup = () => {
   clearScheduledStart()
+  stopLoadingSteps()
   stop()
 
   // Clean up Echo listeners only (do not Echo.leave - Show.vue owns the presence subscription)
@@ -800,15 +826,24 @@ const markerPositionStyle = (user) => {
  * @param {number} elapsedSeconds server-computed position, used when the clocks are not synced
  */
 const joinTrackInProgress = (newTrack, elapsedSeconds) => {
+  const startLocalMs = localTrackStart({
+    startsAt: props.initialRound?.current_track_started_at ?? null,
+    elapsedSeconds,
+  })
+
+  // The track is already over (pause between tracks, or a late next track): wait for the next one
+  // rather than seeking past the end of the audio.
+  if ((Date.now() - startLocalMs) / 1000 >= props.room.track_duration - 0.5) {
+    waitingForNextTrack.value = true
+    loading.value = false
+
+    return
+  }
+
   track.value = newTrack
   loading.value = false
   waitingForNextTrack.value = false
-  startTrackAt(
-    localTrackStart({
-      startsAt: props.initialRound?.current_track_started_at ?? null,
-      elapsedSeconds,
-    }),
-  )
+  startTrackAt(startLocalMs)
 }
 
 // Tracks given after mount: joining mid-track, or a re-sync after a reconnection.
@@ -891,9 +926,11 @@ onBeforeUnmount(() => {
         <!-- Loading state -->
         <template v-else-if="loading && !countdowning">
           <div class="flex h-6 w-full items-center justify-center bg-brand-midnight/60">
-            <div class="flex items-center space-x-2">
-              <div class="h-4 w-4 animate-spin rounded-full border-2 border-brand-accent border-t-transparent"></div>
-              <span class="text-sm font-medium text-white/80">{{ __('Loading') }}</span>
+            <div class="flex items-center space-x-2" role="status">
+              <div class="h-4 w-4 animate-spin rounded-full border-2 border-brand-accent border-t-transparent" aria-hidden="true"></div>
+              <Transition name="loading-step" mode="out-in">
+                <span :key="loadingStep" class="text-sm font-medium text-white/80">{{ __(LOADING_STEPS[loadingStep]) }}</span>
+              </Transition>
             </div>
           </div>
         </template>
@@ -930,6 +967,23 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.loading-step-enter-active,
+.loading-step-leave-active {
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
+}
+
+.loading-step-enter-from {
+  opacity: 0;
+  transform: translateY(4px);
+}
+
+.loading-step-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
 .user-answer-move {
   transition: transform 0.35s ease;
 }

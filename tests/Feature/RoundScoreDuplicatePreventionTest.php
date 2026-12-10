@@ -27,7 +27,7 @@ class RoundScoreDuplicatePreventionTest extends TestCase
         try {
             Redis::ping();
             // Nettoyer Redis avant chaque test
-            Redis::flushall();
+            Redis::flushdb();
         } catch (\Exception $e) {
             $this->markTestSkipped('Redis is not available: '.$e->getMessage());
         }
@@ -37,7 +37,7 @@ class RoundScoreDuplicatePreventionTest extends TestCase
     {
         // Nettoyer Redis après chaque test
         try {
-            Redis::flushall();
+            Redis::flushdb();
         } catch (\Exception $e) {
             // Ignorer si Redis n'est pas disponible
         }
