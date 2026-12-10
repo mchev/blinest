@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Track;
 use App\Models\TrackAnswer;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\Support\Facades\Request;
 
@@ -12,6 +13,8 @@ class TrackAnswerController extends Controller
 {
     public function store(Track $track)
     {
+        Gate::authorize('update', $track);
+
         Request::validate([
             'answer_type_id' => ['required', 'integer', 'exists:answer_types,id'],
             'value' => ['required', 'max:255'],
@@ -36,6 +39,8 @@ class TrackAnswerController extends Controller
 
     public function update(Track $track, TrackAnswer $answer)
     {
+        Gate::authorize('update', $track);
+
         Request::validate([
             'answer_type_id' => ['required', 'integer', 'exists:answer_types,id'],
             'value' => ['required', 'max:255'],
@@ -60,6 +65,8 @@ class TrackAnswerController extends Controller
 
     public function destroy(Track $track, TrackAnswer $answer)
     {
+        Gate::authorize('update', $track);
+
         $answer->delete();
 
         Cache::forget(Track::answersCacheKey($track->id));

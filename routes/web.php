@@ -215,10 +215,12 @@ Route::middleware(['auth', 'logout.banned', 'not.guest'])->group(function () {
         ->name('tracks.answers.store');
 
     Route::put('tracks/{track}/answers/{answer}', [TrackAnswerController::class, 'update'])
-        ->name('tracks.answers.update');
+        ->name('tracks.answers.update')
+        ->scopeBindings();
 
     Route::delete('tracks/{track}/answers/{answer}', [TrackAnswerController::class, 'destroy'])
-        ->name('tracks.answers.delete');
+        ->name('tracks.answers.delete')
+        ->scopeBindings();
 
     // Tracks Votes
     Route::post('rooms/{room}/tracks/{track}/downvote', [TrackController::class, 'downvote'])
