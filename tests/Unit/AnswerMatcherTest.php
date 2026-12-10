@@ -26,6 +26,17 @@ class AnswerMatcherTest extends TestCase
         $this->assertTrue($this->isAccepted('sch', $answer));
     }
 
+    public function test_stylized_names_accept_the_plain_spelling(): void
+    {
+        $this->assertTrue($this->isAccepted('Pink', $this->answer(1, self::ARTIST, 'P!nk')));
+        $this->assertTrue($this->isAccepted('P!nk', $this->answer(2, self::ARTIST, 'P!nk')));
+        $this->assertTrue($this->isAccepted('Kesha', $this->answer(3, self::ARTIST, 'Ke$ha')));
+        $this->assertTrue($this->isAccepted('Asap Rocky', $this->answer(4, self::ARTIST, 'A$AP Rocky')));
+        $this->assertTrue($this->isAccepted('Suicideboys', $this->answer(5, self::ARTIST, '$uicideboy$')));
+        $this->assertSame('help', sanitizeString('Help!'));
+        $this->assertSame('panic at disco', sanitizeString('Panic! At The Disco'));
+    }
+
     public function test_longer_answers_keep_typo_tolerance(): void
     {
         $this->assertTrue($this->isAccepted('Ninho', $this->answer(1, self::ARTIST, 'Ninhoo')));

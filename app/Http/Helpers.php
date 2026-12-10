@@ -16,7 +16,8 @@ if (! function_exists('pusher')) {
 
 if (! function_exists('sanitizeString')) {
     /**
-     * Normalizes an answer or a guess: lowercase ASCII words, no parentheses, numbers as digits, no articles.
+     * Normalizes an answer or a guess: lowercase ASCII words, no parentheses, numbers as digits, no articles,
+     * stylized letters spelled out ("P!nk" is "pink", "Ke$ha" is "kesha").
      * Numbers and articles are replaced as whole words only ("punk" must not become "p1k").
      */
     function sanitizeString($string)
@@ -27,6 +28,10 @@ if (! function_exists('sanitizeString')) {
         }
         // Remove any remaining opening or closing parentheses
         $string = str_replace(['(', ')'], '', $string);
+
+        // Stylized letters would be dropped by the slug ("P!nk" would become "pnk", "Ke$ha" "keha")
+        $string = preg_replace('/(?<=\p{L})!(?=\p{L})/u', 'i', $string);
+        $string = preg_replace('/\$(?=\p{L})|(?<=\p{L})\$/u', 's', $string);
 
         // Slugify to clean special characters ("&" becomes "and")
         $string = Str::slug($string, ' ');
