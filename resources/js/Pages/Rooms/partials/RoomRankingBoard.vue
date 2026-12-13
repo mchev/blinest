@@ -13,7 +13,7 @@ const currentUserId = usePage().props.auth.user?.id
 
 const isMe = (entry) => entry.user?.id === currentUserId
 const isInTop = () => props.board?.entries.some(isMe)
-const formatTotal = (total) => Number(total).toLocaleString(undefined, { maximumFractionDigits: 1 })
+const formatTotal = (total) => Number(total).toLocaleString(document.documentElement.lang || undefined, { maximumFractionDigits: 2 })
 </script>
 
 <template>

@@ -4,6 +4,9 @@ import { Link, usePage } from '@inertiajs/vue3'
 import Modal from '@/Components/Modal.vue'
 import Spinner from '@/Components/Spinner.vue'
 import MetricTooltip from '@/Components/MetricTooltip.vue'
+import { useTranslate } from '@/composables/useTranslate'
+
+const __ = useTranslate()
 
 const props = defineProps({
   room: Object,

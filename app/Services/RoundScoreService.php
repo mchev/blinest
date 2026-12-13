@@ -5,6 +5,10 @@ namespace App\Services;
 use App\Models\Score;
 use Illuminate\Support\Facades\Redis;
 
+/**
+ * Scores of a round, kept in Redis while it plays. Shares of points (0.75, 0.5) add up as floats,
+ * so every score read is rounded to the hundredth.
+ */
 class RoundScoreService
 {
     /**
@@ -73,7 +77,7 @@ class RoundScoreService
         $scores = [];
 
         foreach (Redis::zrevrange($this->rawPodiumKey($roundId), 0, -1, 'WITHSCORES') ?: [] as $userId => $score) {
-            $scores[(int) $userId] = (float) $score;
+            $scores[(int) $userId] = round((float) $score, 2);
         }
 
         return $scores;
@@ -89,7 +93,7 @@ class RoundScoreService
         $key = "round:{$roundId}:scores:{$userId}";
         $score = Redis::get($key);
 
-        return $score ? (float) $score : 0.0;
+        return $score ? round((float) $score, 2) : 0.0;
     }
 
     /**
@@ -104,7 +108,7 @@ class RoundScoreService
 
         $podium = [];
         foreach ($results as $userId => $score) {
-            $podium[(int) $userId] = (float) $score;
+            $podium[(int) $userId] = round((float) $score, 2);
         }
 
         return $podium;
@@ -321,7 +325,7 @@ class RoundScoreService
         foreach ($this->playerIds($roundId) as $userId) {
             $score = Redis::get("round:{$roundId}:scores:{$userId}");
             if ($score !== null) {
-                $scores[$userId] = (float) $score;
+                $scores[$userId] = round((float) $score, 2);
             }
         }
 

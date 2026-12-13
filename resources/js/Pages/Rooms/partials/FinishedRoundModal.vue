@@ -45,6 +45,9 @@ const visibleTab = computed(() => {
   return hasPlayers.value ? 'players' : 'teams'
 })
 
+/** Totals come from decimal columns ("12.00"): shown as 12, or 12,38, never past the hundredth. */
+const formatScore = (score) => Number(score || 0).toLocaleString(document.documentElement.lang || undefined, { maximumFractionDigits: 2 })
+
 const scheduleNextGame = () => {
   nextGameAt.value = serverTimeToLocal(props.round?.next_round_at) ?? Date.now() + (parseInt(room.value?.pause_between_rounds, 10) || 0) * 1000
 }
@@ -119,7 +122,7 @@ const close = () => {
                 </span>
               </span>
               <span class="shrink-0 whitespace-nowrap font-semibold"
-                >{{ result.total }}<sup class="ml-1 text-xs">{{ __('PTS') }}</sup></span
+                >{{ formatScore(result.total) }}<sup class="ml-1 text-xs">{{ __('PTS') }}</sup></span
               >
             </li>
           </ul>
@@ -133,7 +136,7 @@ const close = () => {
               <span class="shrink-0 text-lg font-bold sm:text-xl">{{ index + 1 }}</span>
               <span class="min-w-0 flex-grow truncate font-medium">{{ result.team.name }}</span>
               <span class="shrink-0 whitespace-nowrap font-semibold"
-                >{{ result.total }}<sup class="ml-1 text-xs">{{ __('PTS') }}</sup></span
+                >{{ formatScore(result.total) }}<sup class="ml-1 text-xs">{{ __('PTS') }}</sup></span
               >
             </li>
           </ul>
