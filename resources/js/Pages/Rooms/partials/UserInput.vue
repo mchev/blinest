@@ -1,11 +1,15 @@
 <script setup>
-import { ref, onMounted, computed, watch, nextTick } from 'vue'
+import { ref, onMounted, computed, watch, nextTick, useId } from 'vue'
 import { usePage } from '@inertiajs/vue3'
 import Volume from '@/Components/Volume.vue'
 import Dropdown from '@/Components/Dropdown.vue'
 import Icon from '@/Components/Icon.vue'
 import { useAnswerSubmissionQueue } from '@/composables/useAnswerSubmissionQueue'
 import { useAnswerFeedbackSounds } from '@/composables/useAnswerFeedbackSounds'
+import { usePlayerLevelTrack } from '@/composables/usePlayerLevelTrack'
+import { playerLevelLabel } from '@/composables/usePlayerLevel'
+import Tooltip from '@/Components/Tooltip.vue'
+import { placeNextToAnchor, showAnchoredPopover } from '@/composables/useAnchoredPopover'
 
 const props = defineProps({
   room: Object,
@@ -45,7 +49,17 @@ const __ = (key, replace = {}) => {
 /** Answers are accepted only once the track really started for this player (synchronised start). */
 const isWaitingForTrackStart = computed(() => !!track.value && !!round.value && props.startedTrackId !== track.value.id)
 const inputDisabled = computed(() => !track.value || !round.value || isWaitingForTrackStart.value)
-const inputPlaceholder = computed(() => (isWaitingForTrackStart.value ? __('Get ready…') : __('Any idea?')))
+const allAnswersFound = computed(() => Boolean(track.value?.answers?.length) && track.value.answers.every((answer) => isAnswerFound(answer.id)))
+const inputPlaceholder = computed(() => {
+  if (isWaitingForTrackStart.value) {
+    return __('Get ready…')
+  }
+  if (allAnswersFound.value) {
+    return __('All found, well done!')
+  }
+
+  return __('Any idea?')
+})
 const autoFocus = ref(localStorage.getItem('autoFocus') !== 'false')
 const answerSounds = ref(localStorage.getItem('answerSounds') !== 'false')
 const userHasInteracted = ref(false)
@@ -139,6 +153,39 @@ const flashAnswerChips = (goodAnswers) => {
   }, 650)
 }
 
+/** Points just won float up from the input for a moment. */
+const POINT_POP_MS = 1400
+const pointPops = ref([])
+const lastPointsWon = ref(null)
+let pointPopId = 0
+const formatPoints = (value) => Number(value).toLocaleString(document.documentElement.lang || undefined, { maximumFractionDigits: 2 })
+
+const popPoints = (goodAnswers) => {
+  const scored = goodAnswers.filter((answer) => typeof answer.points === 'number')
+  if (!scored.length) {
+    return
+  }
+
+  pointPopId += 1
+  const pop = {
+    id: pointPopId,
+    points: scored.reduce((sum, answer) => sum + answer.points, 0),
+    speedBonus: scored.some((answer) => answer.speedBonus),
+  }
+  lastPointsWon.value = pop.points
+  pointPops.value.push(pop)
+
+  window.setTimeout(() => {
+    pointPops.value = pointPops.value.filter((item) => item.id !== pop.id)
+  }, POINT_POP_MS)
+}
+
+const celebrateGoodAnswers = (goodAnswers) => {
+  answers.value.push(...goodAnswers)
+  flashAnswerChips(goodAnswers)
+  popPoints(goodAnswers)
+}
+
 const FEEDBACK_DURATIONS = {
   good: 700,
   almost: 1000,
@@ -178,6 +225,104 @@ const onServerMessage = (data) => {
   showFeedback(data.type)
 }
 
+/** Rooms with player levels: the assists of this player's level, and what each answer still scores. */
+const { state: levelTrack, openChoices, choose } = usePlayerLevelTrack()
+const hasPlayerLevel = computed(() => levelTrack.level !== null && levelTrack.level !== undefined)
+const LEVEL_ASSISTS = ['Your assists: the hint, then for each answer its first letters or a multiple choice, not both.', 'Your assists: the hint, then the first letters of the artist and of the title.', 'Your assists: the hint at mid-track, then the first letters of the artist.', 'No assist: every answer you find scores in full.']
+/** 0.75 → "−25 %": what an assist costs, read from the server's configuration. */
+const formatPenalty = (share) => new Intl.NumberFormat(document.documentElement.lang || undefined, { style: 'percent', signDisplay: 'exceptZero' }).format(share - 1)
+const hasChoicesLevel = computed(() => levelTrack.level === 0)
+/** What the level gives, then how answers score. */
+const levelExplanation = computed(() => {
+  if (!hasPlayerLevel.value) {
+    return ''
+  }
+
+  const parts = [__(LEVEL_ASSISTS[levelTrack.level]), __('Answer before an assist shows: full points and bonuses.')]
+  if (levelTrack.level !== 3) {
+    parts.push(__('After an assist: :penalty on that answer, no bonus.', { penalty: formatPenalty(levelTrack.points.assisted) }))
+  }
+  if (hasChoicesLevel.value) {
+    parts.push(__('With the multiple choice: :penalty, no bonus.', { penalty: formatPenalty(levelTrack.points.choices) }))
+  }
+
+  return parts.join(' ')
+})
+const choiceFor = (answerId) => levelTrack.choices?.find((choice) => choice.answer_id === answerId) ?? null
+const isChoosable = (answerId) => levelTrack.choosable.includes(answerId)
+/** A wrong option was picked: the answer is lost for this track. */
+const isLostInChoices = (answerId) => Boolean(choiceFor(answerId)?.tried) && !isAnswerFound(answerId)
+/** What an answer still to find costs to the player's points, null while it still scores in full. */
+const answerPenalty = (answerId) => {
+  if (choiceFor(answerId)) {
+    return formatPenalty(levelTrack.points.choices)
+  }
+  if (levelTrack.hint || lettersFor(answerId)) {
+    return formatPenalty(levelTrack.points.assisted)
+  }
+
+  return null
+}
+const lettersFor = (answerId) => levelTrack.letters.find((letter) => letter.answer_id === answerId)?.mask
+/** "T___ O_ M_" → [['T', '_', '_', '_'], ['O', '_'], ['M', '_']]: one tile per character, words kept apart. */
+const maskWords = (mask) =>
+  mask
+    .split(' ')
+    .filter(Boolean)
+    .map((word) => [...word])
+const maskInitials = (mask) =>
+  maskWords(mask)
+    .map((word) => word.find((char) => char !== '_') ?? '')
+    .join(' ')
+
+/** Multiple choice (Easy): one popover over the page, tethered to the answer it is for, so nothing below moves. */
+const choicesPopoverId = useId()
+const choicesPopover = ref(null)
+const activeChoiceId = ref(null)
+const activeChoice = computed(() => (activeChoiceId.value === null ? null : choiceFor(activeChoiceId.value)))
+
+const showChoices = async (answerId, event) => {
+  const trigger = event.currentTarget
+  if (!(await openChoices(answerId))) {
+    return
+  }
+
+  activeChoiceId.value = answerId
+  await nextTick()
+  showAnchoredPopover(choicesPopover.value, trigger)
+  placeNextToAnchor(trigger, choicesPopover.value)
+  choicesPopover.value?.querySelector('button')?.focus({ preventScroll: true })
+}
+
+const onChoicesToggle = (event) => {
+  if (event.newState === 'closed') {
+    activeChoiceId.value = null
+  }
+}
+
+const pickOption = async (choice, option) => {
+  if (inputDisabled.value) {
+    return
+  }
+
+  choicesPopover.value?.hidePopover()
+
+  primeAnswerFeedbackAudio()
+  const data = await choose(choice.answer_id, option, props.currentTime)
+
+  if (!data) {
+    return
+  }
+
+  if (data.good_answers?.length) {
+    celebrateGoodAnswers(data.good_answers)
+  }
+
+  if (data.message) {
+    onServerMessage(data.message)
+  }
+}
+
 const { submit, reset, pendingCount } = useAnswerSubmissionQueue({
   getRound: () => round.value,
   getTrack: () => track.value,
@@ -186,10 +331,7 @@ const { submit, reset, pendingCount } = useAnswerSubmissionQueue({
   setWords: (nextWords) => {
     words.value = nextWords
   },
-  onGoodAnswers: (goodAnswers) => {
-    answers.value.push(...goodAnswers)
-    flashAnswerChips(goodAnswers)
-  },
+  onGoodAnswers: celebrateGoodAnswers,
   onMessage: onServerMessage,
   isDisabled: () => inputDisabled.value,
 })
@@ -259,6 +401,8 @@ const resetFeedback = () => {
   feedbackFlash.value = null
   hintMessage.value = null
   flashingAnswerIds.value = []
+  pointPops.value = []
+  lastPointsWon.value = null
 }
 
 onMounted(() => {
@@ -300,12 +444,13 @@ const feedbackWrapClass = computed(() => ({
   'room-input-wrap--flash-good': feedbackFlash.value === 'good',
   'room-input-wrap--flash-almost': feedbackFlash.value === 'almost',
   'room-input-wrap--flash-bad': feedbackFlash.value === 'bad',
+  'room-input-wrap--complete': allAnswersFound.value,
 }))
 
 const feedbackMessage = computed(() => {
   switch (feedbackFlash.value) {
     case 'good':
-      return __('Correct answer')
+      return lastPointsWon.value === null ? __('Correct answer') : `${__('Correct answer')} +${formatPoints(lastPointsWon.value)} ${__('PTS')}`
     case 'almost':
       return __('Almost!')
     case 'bad':
@@ -329,6 +474,15 @@ const isAnswerFlashing = (answerId) => flashingAnswerIds.value.includes(answerId
         <span class="sr-only" aria-live="polite" aria-atomic="true">{{ feedbackMessage }}</span>
 
         <div class="room-input-wrap" :class="feedbackWrapClass">
+          <div class="room-point-pops" aria-hidden="true">
+            <span v-for="pop in pointPops" :key="pop.id" class="room-point-pop" :class="{ 'room-point-pop--zero': pop.points === 0, 'room-point-pop--bonus': pop.speedBonus }">
+              <svg v-if="pop.speedBonus" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4">
+                <path d="M11.983 1.907a.75.75 0 0 0-1.292-.657l-8.5 9.5A.75.75 0 0 0 2.75 12h6.572l-1.305 6.093a.75.75 0 0 0 1.292.657l8.5-9.5A.75.75 0 0 0 17.25 8h-6.572l1.305-6.093Z" />
+              </svg>
+              +{{ formatPoints(pop.points) }}
+              <small>{{ __('PTS') }}</small>
+            </span>
+          </div>
           <div class="room-input-field">
             <input ref="input" v-model="text" type="text" class="room-input" :placeholder="inputPlaceholder" :aria-label="__('Any idea?')" :aria-disabled="inputDisabled" tabindex="0" @paste.prevent="pastedAnswer" @drop.prevent="pastedAnswer" @focus="onInputInteract" @click="onInputInteract" @keydown="onInputKeydown" @compositionstart="isComposing = true" @compositionend="isComposing = false" @keydown.enter.prevent="check" autocomplete="off" maxlength="255" />
           </div>
@@ -373,6 +527,11 @@ const isAnswerFlashing = (answerId) => flashingAnswerIds.value.includes(answerId
           </div>
         </div>
 
+        <p v-if="levelTrack.hint" class="room-input-hint">
+          <Icon name="hint" class="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{{ levelTrack.hint }}</span>
+        </p>
+
         <transition name="fade">
           <p v-if="hintMessage" class="room-input-hint">
             <Icon name="hint" class="mt-0.5 h-4 w-4 shrink-0" />
@@ -382,18 +541,75 @@ const isAnswerFlashing = (answerId) => flashingAnswerIds.value.includes(answerId
       </div>
     </form>
 
-    <div class="room-answer-chips-row relative min-w-0">
-      <transition-group name="fade-slide" tag="ul" v-if="track" class="room-answer-chips flex flex-wrap gap-2 text-sm sm:gap-4">
-        <li v-for="answer in track.answers" :key="answer.id" class="room-answer-chip" :class="{ 'room-answer-chip--found': isAnswerFound(answer.id), 'room-answer-chip--flash': isAnswerFlashing(answer.id) }">
+    <div class="room-answer-chips-row">
+      <Transition name="room-pop">
+        <div v-if="hasPlayerLevel" class="room-level-status">
+          <Tooltip :text="levelExplanation" wide toggletip>
+            <button type="button" class="room-level-pill">
+              <span>{{ __('Level') }}</span>
+              <span class="room-level-pill__value">{{ __(playerLevelLabel(levelTrack.level)) }}</span>
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor" class="h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden="true">
+                <path fill-rule="evenodd" d="M15 8A7 7 0 1 1 1 8a7 7 0 0 1 14 0ZM9 5a1 1 0 1 1-2 0 1 1 0 0 1 2 0ZM6.75 8a.75.75 0 0 0 0 1.5h.75v1.75a.75.75 0 0 0 1.5 0v-2.5A.75.75 0 0 0 8.25 8h-1.5Z" clip-rule="evenodd" />
+              </svg>
+            </button>
+          </Tooltip>
+        </div>
+      </Transition>
+
+      <transition-group name="fade-slide" tag="ul" v-if="track" class="room-answer-chips">
+        <li v-for="answer in track.answers" :key="answer.id" class="room-answer-chip" :class="{ 'room-answer-chip--found': isAnswerFound(answer.id), 'room-answer-chip--flash': isAnswerFlashing(answer.id), 'room-answer-chip--letters': !isAnswerFound(answer.id) && lettersFor(answer.id) }">
           <template v-if="isAnswerFound(answer.id)">
-            <span v-if="getFoundAnswer(answer.id)?.type?.svg_icon" class="mr-2 text-white/90" v-html="getFoundAnswer(answer.id).type.svg_icon"></span>
-            <span class="font-semibold text-white">{{ getFoundAnswer(answer.id)?.value || answer.value }}</span>
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor" class="room-answer-chip__check" aria-hidden="true">
+              <path fill-rule="evenodd" d="M12.416 3.376a.75.75 0 0 1 .208 1.04l-5 7.5a.75.75 0 0 1-1.154.114l-3-3a.75.75 0 0 1 1.06-1.06l2.353 2.353 4.493-6.74a.75.75 0 0 1 1.04-.207Z" clip-rule="evenodd" />
+            </svg>
+            <span class="room-answer-chip__type">{{ __(answer.name) }}</span>
+            <span class="room-answer-chip__value">{{ getFoundAnswer(answer.id)?.value || answer.value }}</span>
+          </template>
+          <template v-else-if="lettersFor(answer.id)">
+            <span class="room-answer-chip__type">{{ __(answer.name) }}</span>
+            <span class="room-letter-mask" aria-hidden="true">
+              <span v-for="(word, wordIndex) in maskWords(lettersFor(answer.id))" :key="wordIndex" class="room-letter-mask__word">
+                <span v-for="(char, charIndex) in word" :key="charIndex" :style="{ '--tile': charIndex }" :class="char === '_' ? 'room-letter-mask__slot' : /[\p{L}\p{N}]/u.test(char) ? 'room-letter-mask__letter' : 'room-letter-mask__mark'">{{ char === '_' ? '' : char }}</span>
+              </span>
+            </span>
+            <span class="sr-only">{{ __(':type starts with :letters', { type: __(answer.name), letters: maskInitials(lettersFor(answer.id)) }) }}</span>
+          </template>
+          <template v-else-if="isLostInChoices(answer.id)">
+            <span class="room-answer-chip__type">{{ __(answer.name) }}</span>
+            <span class="room-answer-chip__lost">{{ __('Missed') }}</span>
           </template>
           <template v-else>
             <span class="font-medium">{{ __(answer.name) }} ?</span>
           </template>
+          <template v-if="!isAnswerFound(answer.id) && !isLostInChoices(answer.id) && answerPenalty(answer.id) !== null">
+            <span class="room-points-share ml-2" aria-hidden="true">{{ answerPenalty(answer.id) }}</span>
+            <span class="sr-only">{{ __(':penalty on the points of this answer', { penalty: answerPenalty(answer.id) }) }}</span>
+          </template>
+          <button v-if="!isAnswerFound(answer.id) && (isChoosable(answer.id) || (choiceFor(answer.id) && !choiceFor(answer.id).tried))" type="button" class="room-chip-choices-btn" :aria-label="__('Multiple choice for :type', { type: __(answer.name) })" aria-haspopup="dialog" :aria-expanded="activeChoiceId === answer.id" :aria-controls="choicesPopoverId" :disabled="inputDisabled || levelTrack.openingChoiceId !== null" @click="showChoices(answer.id, $event)">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor" class="h-3.5 w-3.5 shrink-0" aria-hidden="true">
+              <path d="M2 3.5A1.5 1.5 0 0 1 3.5 2h1A1.5 1.5 0 0 1 6 3.5v1A1.5 1.5 0 0 1 4.5 6h-1A1.5 1.5 0 0 1 2 4.5v-1ZM2 11.5A1.5 1.5 0 0 1 3.5 10h1A1.5 1.5 0 0 1 6 11.5v1A1.5 1.5 0 0 1 4.5 14h-1A1.5 1.5 0 0 1 2 12.5v-1ZM10 3.5A1.5 1.5 0 0 1 11.5 2h1A1.5 1.5 0 0 1 14 3.5v1A1.5 1.5 0 0 1 12.5 6h-1A1.5 1.5 0 0 1 10 4.5v-1ZM10 11.5a1.5 1.5 0 0 1 1.5-1.5h1a1.5 1.5 0 0 1 1.5 1.5v1a1.5 1.5 0 0 1-1.5 1.5h-1a1.5 1.5 0 0 1-1.5-1.5v-1Z" />
+            </svg>
+            <span>{{ __('4 choices') }}</span>
+            <span v-if="!choiceFor(answer.id)" class="room-chip-choices-btn__penalty" aria-hidden="true">{{ formatPenalty(levelTrack.points.choices) }}</span>
+          </button>
         </li>
       </transition-group>
+
+      <!-- In the top layer when open: placed here, it never takes part in the layout. -->
+      <div :id="choicesPopoverId" ref="choicesPopover" popover="auto" role="dialog" :aria-label="activeChoice ? __('Multiple choice for :type', { type: __(activeChoice.name) }) : undefined" class="anchored-popover anchored-popover--menu room-choices-popover" @toggle="onChoicesToggle">
+        <template v-if="activeChoice">
+          <p class="room-choices-popover__title">
+            {{ __(activeChoice.name) }}
+            <span class="room-choices-popover__rule">{{ __('One try · :penalty, no bonus', { penalty: formatPenalty(levelTrack.points.choices) }) }}</span>
+          </p>
+          <div class="room-choices-popover__options">
+            <button v-for="(option, index) in activeChoice.options" :key="option" type="button" class="room-choice-option" :disabled="inputDisabled || activeChoice.tried" @click="pickOption(activeChoice, option)">
+              <span class="room-choice-option__key" aria-hidden="true">{{ 'ABCDEF'[index] }}</span>
+              <span class="min-w-0 truncate">{{ option }}</span>
+            </button>
+          </div>
+        </template>
+      </div>
     </div>
   </div>
 </template>

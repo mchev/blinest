@@ -41,6 +41,7 @@ class RoundFinished implements ShouldBroadcast
         return [
             'round' => [
                 ...$this->round->broadcastPayload(),
+                'next_round_at' => $this->round->nextRoundStartsAt()?->format('Y-m-d\TH:i:s.vP'),
                 'room' => [
                     'id' => $this->round->room->id,
                     'name' => $this->round->room->name,

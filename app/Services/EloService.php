@@ -138,9 +138,10 @@ class EloService
      * @param  Round  $round  Le round à traiter
      * @param  Collection|null  $podium  Podium depuis Redis (optionnel, sera calculé si null)
      * @param  array  $tracksHistory  Historique des tracks par user_id depuis Redis [userId => [['track_id' => int, 'response_time' => float, 'position' => int, 'score' => float], ...], ...]
+     * @param  array<int, array<string, mixed>>  $extraStandingData  Colonnes en plus par user_id (rounds avec niveaux : game_score, player_level)
      * @return array Tableau avec 'standings' et 'elo_updates' pour broadcaster après la transaction
      */
-    public function updateElosForRound(Round $round, ?Collection $podium = null, array $tracksHistory = []): array
+    public function updateElosForRound(Round $round, ?Collection $podium = null, array $tracksHistory = [], array $extraStandingData = []): array
     {
         // S'assurer que la relation room est chargée
         if (! $round->relationLoaded('room')) {
@@ -337,6 +338,7 @@ class EloService
                 'total_answers_count' => $performanceMetrics['total_answers_count'],
                 'tracks_history' => $userTracksHistory,
                 'win_streak' => $winStreak,
+                ...($extraStandingData[$userId] ?? []),
             ];
         }
 

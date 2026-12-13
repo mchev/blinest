@@ -11,6 +11,7 @@ use App\Http\Controllers\Moderation\TrackQualityController;
 use App\Http\Controllers\Moderation\TrackSuggestionController as ModerationTrackSuggestionController;
 use App\Http\Controllers\Moderation\TrashedMessageController;
 use App\Http\Controllers\Moderation\UserManagementController;
+use App\Http\Controllers\PlayerLevelController;
 use App\Http\Controllers\PlaylistController;
 use App\Http\Controllers\PlaylistModeratorController;
 use App\Http\Controllers\PlaylistSuggestionController;
@@ -93,6 +94,16 @@ Route::middleware(['auth'])->group(function () {
         ->name('rounds.votes');
     Route::get('rounds/{round}/my-answers', [RoundController::class, 'myAnswers'])
         ->name('rounds.answers.mine');
+    Route::put('player-level', PlayerLevelController::class)
+        ->name('player-level.update');
+    Route::get('rounds/{round}/tracks/{track}/assists', [RoundController::class, 'assists'])
+        ->name('rounds.tracks.assists')
+        ->middleware('throttle:30,1,round-track-assists');
+    Route::post('rounds/{round}/tracks/{track}/choices', [RoundController::class, 'openChoices'])
+        ->name('rounds.tracks.choices.open');
+    Route::post('rounds/{round}/tracks/{track}/choices/choose', [RoundController::class, 'choose'])
+        ->name('rounds.tracks.choices.choose')
+        ->middleware('throttle:60,1,round-track-choose');
 });
 
 Route::middleware(['auth', 'logout.banned', 'not.guest'])->group(function () {

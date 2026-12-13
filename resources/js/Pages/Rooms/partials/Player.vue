@@ -3,6 +3,12 @@ import { ref, onMounted, computed, onBeforeUnmount, watch } from 'vue'
 import axios from 'axios'
 import UserGestureModal from '@/Components/UserGestureModal.vue'
 import { localTrackStart, serverTimeToLocal, syncServerClock, syncServerClockIfStale } from '@/serverClock'
+import { usePlayerLevelTrack } from '@/composables/usePlayerLevelTrack'
+import { useTranslate } from '@/composables/useTranslate'
+import Tooltip from '@/Components/Tooltip.vue'
+import RoomCountdown from './RoomCountdown.vue'
+
+const __ = useTranslate()
 
 const props = defineProps({
   room: {
@@ -38,7 +44,10 @@ const isPlaying = ref(false)
 const error = ref(null)
 const percent = ref(0)
 const usersWithAllAnswers = ref([])
-const countdown = ref(0)
+/** Local instant the current wait ends (next track, next game), null when unknown */
+const countdownTargetMs = ref(null)
+/** What the player is waiting for: the next track of the round, the first one, the last one, or the next game. */
+const upcoming = ref({ kind: 'idle', number: null, total: null })
 const countdowning = ref(false)
 const waitingForNextTrack = ref(false)
 const currentTime = ref(0)
@@ -61,6 +70,28 @@ const progressInterval = ref(null)
 const preloadedTrackId = ref(null)
 const preloadedAudioUrl = ref(null)
 const roundState = ref(props.initialRound)
+
+/** Rooms with player levels: where scoring stops for this player, and when each assist shows. */
+const { state: levelTrack } = usePlayerLevelTrack()
+const ASSIST_LABELS = {
+  hint: 'Hint',
+  artist_letter: 'First letter of the artist',
+  title_letter: 'First letter of the title',
+}
+/** Short marks on the progress bar: A(rtist) and T(itle) read the same in French, English and Spanish. */
+const ASSIST_ICONS = {
+  hint: '?',
+  artist_letter: 'A',
+  title_letter: 'T',
+}
+const trackDurationSeconds = computed(() => parseInt(props.room.track_duration) || 0)
+/** The share of the track that earns the speed bonus (RoundAnswerRecorder::SPEED_BONUS_SHARE). */
+const SPEED_BONUS_PERCENT = 18
+const ENDING_SECONDS = 5
+const secondsLeft = computed(() => Math.max(0, Math.ceil(trackDurationSeconds.value - currentTime.value)))
+/** The last seconds of a track: the bar warns that time is running out. */
+const isEnding = computed(() => Boolean(track.value) && percent.value > 0 && percent.value < 100 && secondsLeft.value <= ENDING_SECONDS)
+const assistMarks = computed(() => (trackDurationSeconds.value ? levelTrack.schedule.map((step) => ({ kind: step.kind, left: Math.min(100, (step.at / trackDurationSeconds.value) * 100) })) : []))
 
 // --- Synchronised start: every player starts the track at the same server instant ---
 
@@ -110,6 +141,7 @@ const startTrackAt = (startLocalMs) => {
   }
 
   waitingForNextTrack.value = true
+  upcoming.value = upcomingTrack(Number(roundState.value?.current) || 1, roundState.value?.tracks?.length ?? null)
   startCountdownTo(startLocalMs)
 
   // The audio loads during the wait, so the first note plays on time.
@@ -126,6 +158,25 @@ const onVisibilityChange = () => {
   }
 }
 
+/** Between tracks or games: what is coming, then a word for the last seconds and for a late start. */
+const countdownMessages = computed(() => {
+  const { kind, number, total } = upcoming.value
+
+  if (kind === 'ended') {
+    return { message: __('Track over'), finalMessage: null, waitingMessage: __('Track over') }
+  }
+  if (kind === 'idle') {
+    return { message: __('Waiting for the game to start'), finalMessage: null, waitingMessage: __('Waiting for the game to start') }
+  }
+  if (kind === 'nextGame') {
+    return { message: __('Next game'), finalMessage: __('Get ready…'), waitingMessage: props.room.is_autostart ? __('The next game is starting…') : __('Game over') }
+  }
+
+  const message = kind === 'first' ? __('The game starts') : kind === 'last' ? __('Last track') : total ? __('Track :number of :total', { number, total }) : __('Next track')
+
+  return { message, finalMessage: __('Listen up…'), waitingMessage: __('Here it comes…') }
+})
+
 // While the audio loads: a turntable getting ready rather than a plain "Loading".
 const LOADING_STEPS = ['Placing the record on the turntable…', 'Switching to 45 RPM…', 'Lowering the needle…', 'Here it comes!']
 const LOADING_STEP_DURATION_MS = 900
@@ -138,7 +189,7 @@ const stopLoadingSteps = () => {
 }
 
 watch(
-  () => loading.value && !countdowning.value && !error.value,
+  () => loading.value && !countdowning.value && !waitingForNextTrack.value && !error.value,
   (isLoading) => {
     stopLoadingSteps()
     loadingStep.value = 0
@@ -520,6 +571,19 @@ const handleTrackEnded = (e) => {
     preloadNextTrack(nextAudioUrl, e.next_track_id)
   }
 
+  const round = e?.round ?? roundState.value
+  const total = round?.tracks?.length ?? null
+  const isLastTrack = !e?.next_track_at && total !== null && Number(round?.current) >= total
+
+  if (isLastTrack) {
+    // The game is over: the next one starts after the pause between games, if the room restarts on its own.
+    upcoming.value = { kind: 'nextGame', number: null, total: null }
+    startCountdownTo(serverTimeToLocal(e?.next_round_at) ?? (props.room.is_autostart ? Date.now() + (parseInt(props.room.pause_between_rounds, 10) || 0) * 1000 : null))
+
+    return
+  }
+
+  upcoming.value = upcomingTrack((Number(round?.current) || 0) + 1, total)
   startCountdown(e?.next_track_at)
 }
 
@@ -716,6 +780,10 @@ const handleAudioEnded = () => {
   if (!waitingForNextTrack.value) {
     isPlaying.value = false
     loading.value = true
+    // The audio may end a moment before the server ends the track: say so rather than look stuck.
+    waitingForNextTrack.value = true
+    countdownTargetMs.value = null
+    upcoming.value = { kind: 'ended', number: null, total: null }
     emit('track:ended', track.value)
   }
 }
@@ -775,20 +843,27 @@ const stop = async () => {
  * @param {number} targetLocalMs local instant the countdown reaches zero
  */
 const startCountdownTo = (targetLocalMs) => {
-  const tick = () => {
-    countdown.value = Math.max(0, Math.ceil((targetLocalMs - Date.now()) / 1000))
-
-    if (countdown.value <= 0) {
-      clearInterval(countdownInterval.value)
-      countdowning.value = false
-    }
-  }
-
   clearInterval(countdownInterval.value)
-  countdowning.value = true
-  tick()
-  countdownInterval.value = setInterval(tick, 250)
+  countdownTargetMs.value = targetLocalMs
+  countdowning.value = targetLocalMs !== null && targetLocalMs > Date.now()
+
+  if (countdowning.value) {
+    // The display runs on its own; this only tells the rest of the player when the wait is over.
+    countdownInterval.value = setInterval(() => {
+      if (Date.now() >= targetLocalMs) {
+        clearInterval(countdownInterval.value)
+        countdowning.value = false
+      }
+    }, 250)
+  }
 }
+
+/** The next track of a round, by its number: the first and the last one get their own message. */
+const upcomingTrack = (number, total) => ({
+  kind: number === 1 ? 'first' : total && number >= total ? 'last' : 'track',
+  number,
+  total,
+})
 
 const startCountdown = (nextTrackAt = null) => {
   const pauseSeconds = parseInt(props.room.pause_between_tracks, 10)
@@ -836,6 +911,7 @@ const joinTrackInProgress = (newTrack, elapsedSeconds) => {
   if ((Date.now() - startLocalMs) / 1000 >= props.room.track_duration - 0.5) {
     waitingForNextTrack.value = true
     loading.value = false
+    upcoming.value = upcomingTrack((Number(props.initialRound?.current) || 0) + 1, props.initialRound?.tracks?.length ?? null)
 
     return
   }
@@ -885,6 +961,9 @@ onMounted(() => {
     joinTrackInProgress(props.initialTrack, props.initialStartTime || 0)
   } else {
     waitingForNextTrack.value = true
+    if (props.initialRound?.is_playing && !props.initialRound?.finished_at) {
+      upcoming.value = upcomingTrack((Number(props.initialRound.current) || 0) + 1, props.initialRound.tracks?.length ?? null)
+    }
   }
 })
 
@@ -907,58 +986,70 @@ onBeforeUnmount(() => {
     </TransitionGroup>
 
     <div id="player" class="room-player">
-      <div class="room-player__track overflow-hidden">
-        <!-- Error state -->
-        <template v-if="error">
-          <div class="flex h-auto w-full flex-col bg-brand-primary/10 p-3 text-white/90">
-            <div class="mb-2 flex items-center">
-              <svg xmlns="http://www.w3.org/2000/svg" class="mr-2 h-5 w-5 text-brand-primary" viewBox="0 0 20 20" fill="currentColor">
-                <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd" />
-              </svg>
-              <span class="font-medium text-brand-primary-light">{{ error.split('\n')[0] }}</span>
-            </div>
-            <div class="whitespace-pre-line pl-7 text-sm text-white/70">
-              {{ error.split('\n').slice(1).join('\n') }}
-            </div>
-          </div>
-        </template>
-
-        <!-- Loading state -->
-        <template v-else-if="loading && !countdowning">
-          <div class="flex h-6 w-full items-center justify-center bg-brand-midnight/60">
-            <div class="flex items-center space-x-2" role="status">
-              <div class="h-4 w-4 animate-spin rounded-full border-2 border-brand-accent border-t-transparent" aria-hidden="true"></div>
-              <Transition name="loading-step" mode="out-in">
-                <span :key="loadingStep" class="text-sm font-medium text-white/80">{{ __(LOADING_STEPS[loadingStep]) }}</span>
-              </Transition>
-            </div>
-          </div>
-        </template>
-
-        <!-- Countdown state -->
-        <template v-else-if="countdowning && countdown !== -1">
-          <div class="flex max-w-full flex-grow flex-col">
-            <div class="relative h-6 w-full overflow-hidden bg-brand-midnight">
-              <div class="flex h-6 items-center justify-center bg-brand-accent/80 text-white transition-all duration-1000 ease-linear" :style="`width: ${(countdown / parseInt(props.room.pause_between_tracks)) * 100}%`"></div>
-              <span class="absolute inset-0 flex items-center justify-center text-sm font-medium text-white"> {{ __('Next track in') }} {{ countdown }}s </span>
-            </div>
-          </div>
-        </template>
-
-        <!-- Playing state -->
-        <template v-else>
-          <div class="relative h-6 w-full">
-            <!-- Red zone indicator (first 18%) -->
-            <div class="absolute left-0 top-0 z-10 h-6 bg-brand-primary/80 transition-all duration-500 ease-linear" :style="`width: ${Math.min(percent, 18)}%`" />
-
-            <!-- Progress bar -->
-            <div class="absolute left-0 top-0 h-6 bg-brand-accent/90 transition-all duration-500 ease-linear" :style="`width: ${percent}%`">
-              <div class="absolute inset-0 opacity-10">
-                <div class="shine-wave"></div>
+      <div class="room-player__track relative overflow-hidden">
+        <Transition name="room-phase">
+          <!-- Error state -->
+          <div v-if="error" key="error">
+            <div class="flex h-auto w-full flex-col bg-brand-primary/10 p-3 text-white/90">
+              <div class="mb-2 flex items-center">
+                <svg xmlns="http://www.w3.org/2000/svg" class="mr-2 h-5 w-5 text-brand-primary" viewBox="0 0 20 20" fill="currentColor">
+                  <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd" />
+                </svg>
+                <span class="font-medium text-brand-primary-light">{{ error.split('\n')[0] }}</span>
+              </div>
+              <div class="whitespace-pre-line pl-7 text-sm text-white/70">
+                {{ error.split('\n').slice(1).join('\n') }}
               </div>
             </div>
           </div>
-        </template>
+
+          <!-- Waiting for the next track or game -->
+          <RoomCountdown v-else-if="countdowning || waitingForNextTrack" key="countdown" :target-ms="countdownTargetMs" :message="countdownMessages.message" :final-message="countdownMessages.finalMessage" :waiting-message="countdownMessages.waitingMessage" />
+
+          <!-- Loading state -->
+          <div v-else-if="loading" key="loading">
+            <div class="flex h-6 w-full items-center justify-center bg-brand-midnight/60">
+              <div class="flex items-center space-x-2" role="status">
+                <div class="h-4 w-4 animate-spin rounded-full border-2 border-brand-accent border-t-transparent" aria-hidden="true"></div>
+                <Transition name="loading-step" mode="out-in">
+                  <span :key="loadingStep" class="text-sm font-medium text-white/80">{{ __(LOADING_STEPS[loadingStep]) }}</span>
+                </Transition>
+              </div>
+            </div>
+          </div>
+
+          <!-- Playing state -->
+          <div v-else key="playing">
+            <div class="room-progress" :class="{ 'room-progress--ending': isEnding }">
+              <!-- Speed bonus: a good answer before this mark scores more -->
+              <Tooltip :text="__('Speed bonus: answer before this mark')">
+                <div class="room-progress__bonus" :class="{ 'room-progress__bonus--over': percent >= SPEED_BONUS_PERCENT }" :style="`width: ${SPEED_BONUS_PERCENT}%`">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="room-progress__bonus-icon" aria-hidden="true">
+                    <path d="M11.983 1.907a.75.75 0 0 0-1.292-.657l-8.5 9.5A.75.75 0 0 0 2.75 12h6.572l-1.305 6.093a.75.75 0 0 0 1.292.657l8.5-9.5A.75.75 0 0 0 17.25 8h-6.572l1.305-6.093Z" />
+                  </svg>
+                  <span class="sr-only">{{ __('Speed bonus: answer before this mark') }}</span>
+                </div>
+              </Tooltip>
+
+              <div class="room-progress__fill" :class="{ 'room-progress__fill--bonus': percent < SPEED_BONUS_PERCENT }" :style="`width: ${percent}%`">
+                <div class="absolute inset-0 opacity-10">
+                  <div class="shine-wave"></div>
+                </div>
+              </div>
+              <span class="room-progress__playhead" :style="`left: ${percent}%`" aria-hidden="true"></span>
+
+              <!-- Player levels: when each assist shows -->
+              <Tooltip v-for="mark in assistMarks" :key="mark.kind" :text="__(ASSIST_LABELS[mark.kind])">
+                <span class="room-player__assist" :class="{ 'room-player__assist--reached': percent >= mark.left }" :style="`left: ${mark.left}%`">
+                  <span aria-hidden="true">{{ ASSIST_ICONS[mark.kind] }}</span>
+                  <span class="sr-only">{{ __(ASSIST_LABELS[mark.kind]) }}</span>
+                </span>
+              </Tooltip>
+
+              <span v-if="track" class="room-progress__time" aria-hidden="true">{{ secondsLeft }}s</span>
+            </div>
+          </div>
+        </Transition>
       </div>
     </div>
   </div>

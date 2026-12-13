@@ -49,6 +49,23 @@ class TrackQualityTest extends TestCase
         $this->assertSame(1, $manual->refresh()->dificulty);
     }
 
+    public function test_only_answers_found_without_assist_count_as_finds(): void
+    {
+        config(['track_suggestions.quality.min_players_for_stats' => 3]);
+        [, $room, $playlist] = $this->createModeratedRoom();
+        $track = $this->createTrack($playlist, 'Song');
+        $round = Round::create(['room_id' => $room->id, 'finished_at' => now(), 'is_playing' => false, 'current' => 1, 'tracks' => [$track->id]]);
+        [$alone, $aided, $listener] = User::factory()->count(3)->create();
+
+        $this->createStanding($round, $alone, 1, [$track->id]);
+        $this->createStanding($round, $aided, 2, [], [['track_id' => $track->id, 'answer_id' => 1, 'score' => 1, 'aided' => true]]);
+        $this->createStanding($round, $listener, 3, [], [['track_id' => $track->id, 'answer_id' => null, 'score' => null]]);
+
+        RecordRoundTrackStats::dispatchSync($round->id);
+
+        $this->assertSame(['stat_players' => 3, 'stat_finds' => 1], $track->refresh()->only(['stat_players', 'stat_finds']));
+    }
+
     public function test_tracks_with_repeated_actionable_downvotes_are_listed_until_kept(): void
     {
         [$moderator, , $playlist] = $this->createModeratedRoom();
@@ -188,8 +205,9 @@ class TrackQualityTest extends TestCase
 
     /**
      * @param  list<int>  $foundTrackIds
+     * @param  list<array<string, mixed>>  $otherHistory
      */
-    private function createStanding(Round $round, User $player, int $position, array $foundTrackIds): void
+    private function createStanding(Round $round, User $player, int $position, array $foundTrackIds, array $otherHistory = []): void
     {
         RoundStanding::create([
             'round_id' => $round->id,
@@ -201,7 +219,7 @@ class TrackQualityTest extends TestCase
             'elo_after' => 1500,
             'elo_change' => 0,
             'is_elo_counted' => false,
-            'tracks_history' => array_map(fn (int $trackId) => ['track_id' => $trackId, 'answer_id' => 1, 'score' => 1], $foundTrackIds),
+            'tracks_history' => [...array_map(fn (int $trackId) => ['track_id' => $trackId, 'answer_id' => 1, 'score' => 1], $foundTrackIds), ...$otherHistory],
         ]);
     }
 }

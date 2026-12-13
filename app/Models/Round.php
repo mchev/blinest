@@ -12,7 +12,9 @@ use App\Jobs\ProcessRoundFinalization;
 use App\Jobs\ProcessRoundFinished;
 use App\Jobs\ProcessTrackEnded;
 use App\Jobs\ProcessTrackPlayed;
+use App\Services\RoundPlayerLevelService;
 use App\Services\RoundScoreService;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -33,6 +35,7 @@ class Round extends Model
         'finished_at',
         'is_playing',
         'current_track_started_at',
+        'has_player_levels',
     ];
 
     /**
@@ -49,6 +52,7 @@ class Round extends Model
             'tracks' => 'object',
             'finished_at' => 'datetime',
             'current_track_started_at' => 'datetime',
+            'has_player_levels' => 'boolean',
         ];
     }
 
@@ -245,6 +249,23 @@ class Round extends Model
      *
      * @return array<string, mixed>
      */
+    /**
+     * When the first track of the next round should start, server time: the pause between rounds
+     * after the end of this one, then the usual lead before a track. Null when nothing restarts on its own.
+     */
+    public function nextRoundStartsAt(): ?CarbonInterface
+    {
+        $this->loadMissing('room');
+
+        if (! $this->room?->is_autostart) {
+            return null;
+        }
+
+        return ($this->finished_at ?? now())->copy()
+            ->addSeconds((int) $this->room->pause_between_rounds)
+            ->addMilliseconds((int) config('blinest.track_start_lead_ms'));
+    }
+
     public function broadcastPayload(): array
     {
         return [
@@ -256,6 +277,7 @@ class Round extends Model
             'is_playing' => (bool) $this->is_playing,
             'finished_at' => $this->finished_at?->toIso8601String(),
             'current_track_started_at' => $this->current_track_started_at?->format('Y-m-d\TH:i:s.vP'),
+            'has_player_levels' => (bool) $this->has_player_levels,
         ];
     }
 
@@ -317,15 +339,16 @@ class Round extends Model
             return $this->podiumFromDatabaseScores();
         }
 
-        // Sinon, utiliser les standings (déjà agrégés)
+        // Sinon, utiliser les standings (déjà agrégés). Avec les niveaux, le podium suit les points du jeu.
         return $this->standings()
             ->select([
                 'user_id',
-                'total_score as total',
+                DB::raw('COALESCE(game_score, total_score) as total'),
                 'team_id',
+                'player_level',
             ])
             ->with('user.userLevel')
-            ->orderByDesc('total_score')
+            ->orderByDesc('total')
             ->get();
     }
 
@@ -393,7 +416,7 @@ class Round extends Model
         // Sinon, utiliser les standings (déjà agrégés)
         return $this->standings()
             ->whereNotNull('team_id')
-            ->select([\DB::raw('SUM(total_score) as total'), 'team_id'])
+            ->select([DB::raw('SUM(COALESCE(game_score, total_score)) as total'), 'team_id'])
             ->with('team')
             ->groupBy('team_id')
             ->orderByDesc('total')
@@ -416,8 +439,9 @@ class Round extends Model
 
         $userIds = array_keys($podium);
         $users = User::whereIn('id', $userIds)->with('userLevel', 'team')->get()->keyBy('id');
+        $playerLevels = $this->has_player_levels ? app(RoundPlayerLevelService::class)->playerLevels($this->id) : [];
 
-        return collect($podium)->map(function ($total, $userId) use ($users) {
+        return collect($podium)->map(function ($total, $userId) use ($users, $playerLevels) {
             $user = $users->get($userId);
 
             return (object) [
@@ -425,6 +449,7 @@ class Round extends Model
                 'total' => $total,
                 'team_id' => $user?->team?->id,
                 'user' => $user,
+                'player_level' => $playerLevels[$userId] ?? null,
             ];
         })->values();
     }

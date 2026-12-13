@@ -2,6 +2,7 @@
 
 namespace App\Services\Rooms;
 
+use App\Enums\PlayerLevel;
 use App\Models\Room;
 use App\Models\RoundStanding;
 use App\Models\Team;
@@ -24,7 +25,8 @@ class RoomLeaderboardService
      * @return array{
      *     lifetime: list<array<string, mixed>>,
      *     week: list<array<string, mixed>>,
-     *     teams: list<array<string, mixed>>
+     *     teams: list<array<string, mixed>>,
+     *     levels: array<int, list<array<string, mixed>>>
      * }
      */
     public function leaderboardsForRoom(Room $room): array
@@ -36,6 +38,11 @@ class RoomLeaderboardService
                 'lifetime' => $this->buildUserLeaderboard($room, null),
                 'week' => $this->buildUserLeaderboard($room, now()->subDays(7)),
                 'teams' => $this->buildTeamLeaderboard($room),
+                'levels' => $room->has_player_levels
+                    ? collect(PlayerLevel::cases())
+                        ->mapWithKeys(fn (PlayerLevel $level) => [$level->value => $this->buildUserLeaderboard($room, now()->subDays(7), $level)])
+                        ->all()
+                    : [],
             ],
         );
     }
@@ -44,13 +51,17 @@ class RoomLeaderboardService
      * @param  array{
      *     lifetime: list<array<string, mixed>>,
      *     week: list<array<string, mixed>>,
-     *     teams: list<array<string, mixed>>
+     *     teams: list<array<string, mixed>>,
+     *     levels?: array<int, list<array<string, mixed>>>
      * }  $leaderboards
      * @return array<string, mixed|null>
      */
     public function userSnapshot(Room $room, User $user, array $leaderboards): array
     {
         return [
+            'levels' => collect($leaderboards['levels'] ?? [])
+                ->map(fn (array $leaderboard, int $level) => $this->resolveUserPeriodScore($leaderboard, $user->id, fn (): ?array => $this->levelWeekScore($room, $user, PlayerLevel::from($level))))
+                ->all(),
             'week' => $this->resolveUserPeriodScore($leaderboards['week'], $user->id, function () use ($room, $user): ?array {
                 $total = RoundStanding::query()
                     ->where('room_id', $room->id)
@@ -100,6 +111,31 @@ class RoomLeaderboardService
     }
 
     /**
+     * Per-level week ranking of a player outside the top list.
+     *
+     * @return array{user_id: int, total: float, rank: int}|null
+     */
+    private function levelWeekScore(Room $room, User $user, PlayerLevel $level): ?array
+    {
+        $levelWeek = fn () => RoundStanding::query()
+            ->where('room_id', $room->id)
+            ->where('player_level', $level->value)
+            ->where('created_at', '>=', now()->subDays(7));
+
+        $total = (float) $levelWeek()->where('user_id', $user->id)->sum('game_score');
+
+        if ($total <= 0) {
+            return null;
+        }
+
+        return [
+            'user_id' => $user->id,
+            'total' => round($total, 1),
+            'rank' => $this->countAhead($levelWeek()->groupBy('user_id'), 'SUM(game_score)', $total) + 1,
+        ];
+    }
+
+    /**
      * Players outside the top list: how many have a higher total.
      *
      * @param  Builder<Model>  $groupedTotals
@@ -119,17 +155,18 @@ class RoomLeaderboardService
 
     private function cacheKey(Room $room): string
     {
-        return "room:{$room->id}:leaderboard:v4";
+        return "room:{$room->id}:leaderboard:v5";
     }
 
     /**
+     * @param  PlayerLevel|null  $level  Per-level ranking: the game points scored at that level
      * @return list<array<string, mixed>>
      */
-    private function buildUserLeaderboard(Room $room, ?CarbonInterface $since): array
+    private function buildUserLeaderboard(Room $room, ?CarbonInterface $since, ?PlayerLevel $level = null): array
     {
         $totals = $since === null
             ? $this->lifetimeTotals($room)
-            : $this->weekTotals($room, $since);
+            : $this->weekTotals($room, $since, $level);
 
         if ($totals->isEmpty()) {
             return [];
@@ -143,7 +180,7 @@ class RoomLeaderboardService
             ->get()
             ->keyBy('id');
 
-        $standingStats = $this->standingStatsForUsers($room, $userIds, $since);
+        $standingStats = $this->standingStatsForUsers($room, $userIds, $since, $level);
 
         return $totals->values()->map(function ($row, int $index) use ($users, $standingStats): array {
             $userId = (int) $row->user_id;
@@ -220,12 +257,15 @@ class RoomLeaderboardService
             ->get();
     }
 
-    private function weekTotals(Room $room, CarbonInterface $since): Collection
+    private function weekTotals(Room $room, CarbonInterface $since, ?PlayerLevel $level = null): Collection
     {
+        $score = $level === null ? 'total_score' : 'game_score';
+
         return RoundStanding::query()
             ->where('room_id', $room->id)
             ->where('created_at', '>=', $since)
-            ->selectRaw('user_id, ROUND(SUM(total_score), 1) as total')
+            ->when($level !== null, fn ($query) => $query->where('player_level', $level->value))
+            ->selectRaw("user_id, ROUND(SUM({$score}), 1) as total")
             ->groupBy('user_id')
             ->orderByDesc('total')
             ->limit(self::LIMIT)
@@ -235,24 +275,27 @@ class RoomLeaderboardService
     /**
      * @param  list<int>  $userIds
      */
-    private function standingStatsForUsers(Room $room, array $userIds, ?CarbonInterface $since): Collection
+    private function standingStatsForUsers(Room $room, array $userIds, ?CarbonInterface $since, ?PlayerLevel $level = null): Collection
     {
         if ($userIds === []) {
             return collect();
         }
 
+        $score = $level === null ? 'total_score' : 'game_score';
+
         return RoundStanding::query()
             ->where('room_id', $room->id)
             ->whereIn('user_id', $userIds)
             ->when($since !== null, fn ($query) => $query->where('created_at', '>=', $since))
-            ->selectRaw('
+            ->when($level !== null, fn ($query) => $query->where('player_level', $level->value))
+            ->selectRaw("
                 user_id,
                 COUNT(*) as rounds_played,
-                ROUND(AVG(total_score), 1) as avg_score_per_round,
+                ROUND(AVG({$score}), 1) as avg_score_per_round,
                 ROUND(AVG(average_response_time), 2) as avg_response_time,
-                ROUND(MAX(total_score), 1) as best_round_score,
+                ROUND(MAX({$score}), 1) as best_round_score,
                 MAX(win_streak) as best_win_streak
-            ')
+            ")
             ->groupBy('user_id')
             ->get()
             ->keyBy('user_id');

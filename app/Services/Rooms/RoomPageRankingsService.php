@@ -6,7 +6,8 @@ use App\Models\Room;
 use App\Models\User;
 
 /**
- * The leaderboards shown on a room page: this week and all time, in this room.
+ * The leaderboards shown on a room page: this week and all time, in this room,
+ * plus this week per level in a room with player levels.
  */
 class RoomPageRankingsService
 {
@@ -25,6 +26,10 @@ class RoomPageRankingsService
         return [
             'week' => $this->roomBoard($leaderboards['week'], $snapshot['week'] ?? null),
             'room' => $this->roomBoard($leaderboards['lifetime'], $snapshot['lifetime'] ?? null),
+            // Rooms with player levels: this week's game points, one board per level played
+            'levels' => collect($leaderboards['levels'] ?? [])
+                ->map(fn (array $leaderboard, int $level) => $this->roomBoard($leaderboard, $snapshot['levels'][$level] ?? null))
+                ->all(),
         ];
     }
 

@@ -110,6 +110,31 @@ class TrackStartSynchronisationTest extends TestCase
         $this->assertSame($nextAudio->id, $payload['next_track_id']);
     }
 
+    public function test_last_track_end_tells_players_when_the_next_round_starts(): void
+    {
+        $this->freezeTime();
+        $round = $this->createRound([$this->createTrack('youtube')->id]);
+        $round->room->update(['is_autostart' => true, 'pause_between_rounds' => 12]);
+        $round->update(['current' => 1]);
+
+        $payload = (new TrackEnded($round->fresh()))->broadcastWith();
+
+        $this->assertNull($payload['next_track_at']);
+        $this->assertSame(
+            now()->addSeconds(12)->addMilliseconds((int) config('blinest.track_start_lead_ms'))->format('Y-m-d\\TH:i:s.vP'),
+            $payload['next_round_at'],
+        );
+    }
+
+    public function test_no_next_round_time_when_the_room_does_not_restart_on_its_own(): void
+    {
+        $round = $this->createRound([$this->createTrack('youtube')->id]);
+        $round->room->update(['is_autostart' => false]);
+        $round->update(['current' => 1]);
+
+        $this->assertNull((new TrackEnded($round->fresh()))->broadcastWith()['next_round_at']);
+    }
+
     public function test_stalled_round_gets_its_lost_track_end_back_once(): void
     {
         Queue::fake();

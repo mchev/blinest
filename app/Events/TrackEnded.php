@@ -83,6 +83,7 @@ class TrackEnded implements ShouldBroadcastNow, ShouldRescue
                     ->addSeconds((int) $room->pause_between_tracks)
                     ->addMilliseconds((int) config('blinest.track_start_lead_ms'))
                     ->format('Y-m-d\\TH:i:s.vP'),
+            'next_round_at' => $isLastTrack ? $this->round->nextRoundStartsAt()?->format('Y-m-d\\TH:i:s.vP') : null,
             'next_track_id' => $nextTrackAudioUrl !== null ? $nextTrackId : null,
             'next_track_audio_url' => $nextTrackAudioUrl,
         ];

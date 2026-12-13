@@ -56,9 +56,36 @@ class RoomPageRankingsTest extends TestCase
         $this->assertNull($rankings['week']['me']);
     }
 
-    private function createRoom(): Room
+    public function test_rooms_with_player_levels_rank_each_level_on_its_game_points(): void
+    {
+        $room = $this->createRoom(['has_player_levels' => true]);
+        $round = Round::query()->create(['room_id' => $room->id, 'is_playing' => false, 'current' => 0, 'tracks' => [], 'has_player_levels' => true]);
+        [$easyPlayer, $otherEasyPlayer, $expert] = User::factory()->count(3)->create();
+
+        foreach ([[$easyPlayer, 0, 2, 9], [$otherEasyPlayer, 0, 4, 5], [$expert, 3, 8, 3]] as [$player, $level, $rawScore, $gameScore]) {
+            DB::table('round_standings')->insert([
+                'round_id' => $round->id, 'room_id' => $room->id, 'user_id' => $player->id, 'position' => 1,
+                'total_score' => $rawScore, 'game_score' => $gameScore, 'player_level' => $level,
+                'elo_before' => 1500, 'elo_after' => 1500, 'elo_change' => 0, 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
+
+        $rankings = app(RoomPageRankingsService::class)->forRoom($room, $otherEasyPlayer);
+
+        $this->assertSame([$expert->id, $otherEasyPlayer->id, $easyPlayer->id], array_column(array_column($rankings['week']['entries'], 'user'), 'id'));
+        $this->assertSame([$easyPlayer->id, $otherEasyPlayer->id], array_column(array_column($rankings['levels'][0]['entries'], 'user'), 'id'));
+        $this->assertSame(['rank' => 2, 'total' => 5.0], $rankings['levels'][0]['me']);
+        $this->assertSame([], $rankings['levels'][1]['entries']);
+        $this->assertSame([], app(RoomPageRankingsService::class)->forRoom($this->createRoom(), $expert)['levels']);
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    private function createRoom(array $attributes = []): Room
     {
         return Room::create([
+            ...$attributes,
             'name' => 'Ranked room',
             'user_id' => User::factory()->create()->id,
             'category_id' => Category::create(['name' => 'Pop'])->id,

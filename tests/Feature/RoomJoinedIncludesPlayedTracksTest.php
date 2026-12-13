@@ -88,6 +88,7 @@ class RoomJoinedIncludesPlayedTracksTest extends TestCase
         $t1 = $makeTrack('one');
         $t2 = $makeTrack('two');
         $t3 = $makeTrack('three');
+        $t1->update(['dificulty' => 3]);
 
         $round = $room->rounds()->create([
             'current' => 3,
@@ -113,6 +114,8 @@ class RoomJoinedIncludesPlayedTracksTest extends TestCase
         $this->assertArrayNotHasKey('audio', $played[0]);
         $this->assertSame('Answer '.$t1->id, $played[0]['answers'][0]['value']);
         $this->assertSame('Artist', $played[0]['answers'][0]['type']['name']);
+        $this->assertSame(3, $played[0]['level']);
+        $this->assertNull($played[1]['level']);
 
         $tracksOrder = $response->json('round.tracks');
         $this->assertSame([$t1->id, $t2->id, $t3->id], array_map('intval', $tracksOrder));

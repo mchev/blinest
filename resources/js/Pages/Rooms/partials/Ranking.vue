@@ -5,6 +5,7 @@ import Card from '@/Components/Card.vue'
 import Icon from '@/Components/Icon.vue'
 import UserProfileBadge from '@/Components/UserProfileBadge.vue'
 import PodiumModal from './PodiumModal.vue'
+import { playerLevelLabel } from '@/composables/usePlayerLevel'
 
 const props = defineProps({
   room: {
@@ -181,6 +182,9 @@ onBeforeUnmount(() => {
                 </Link>
                 <span v-else class="truncate font-medium" :class="compact ? 'text-base text-white/80' : 'text-white/60'">
                   {{ user?.name || __('Deleted user') }}
+                </span>
+                <span v-if="room.has_player_levels && playerLevelLabel(user.player_level)" class="whitespace-nowrap border border-brand-accent/40 bg-brand-accent/10 px-1.5 py-0.5 text-[8px] font-bold uppercase text-brand-accent sm:px-2 sm:text-[9px]" :title="__('Player level')">
+                  {{ __(playerLevelLabel(user.player_level)) }}
                 </span>
                 <Link v-if="user.team && !compact" :href="route('teams.show', user.team)" class="whitespace-nowrap border border-white/10 bg-brand-midnight px-1.5 py-0.5 text-[8px] uppercase text-white/70 transition-colors hover:border-white/20 sm:px-2 sm:text-[9px]">
                   {{ user.team.name }}

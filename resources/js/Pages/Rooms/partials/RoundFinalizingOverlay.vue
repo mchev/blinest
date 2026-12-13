@@ -17,7 +17,7 @@ defineProps({
         <Spinner class="!mr-0 h-8 w-8 !fill-brand-accent text-white/20" />
         <p class="round-finalizing-overlay__title">{{ __('Calculating scores and rankings...') }}</p>
         <p class="round-finalizing-overlay__subtitle">{{ __('ELO and podium update in a moment') }}</p>
-        <div class="retro-progress mt-4 w-full max-w-xs">
+        <div class="retro-progress mt-4 w-full max-w-xs overflow-hidden rounded-full">
           <div class="retro-progress__fill retro-progress__fill--live round-finalizing-overlay__bar"></div>
         </div>
       </div>

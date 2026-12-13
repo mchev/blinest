@@ -27,6 +27,8 @@ class RoundStanding extends Model
         'total_answers_count',
         'tracks_history',
         'win_streak',
+        'game_score',
+        'player_level',
     ];
 
     protected function casts(): array
@@ -42,6 +44,8 @@ class RoundStanding extends Model
             'total_answers_count' => 'integer',
             'tracks_history' => 'array', // null sera converti en [] lors de l'accès
             'win_streak' => 'integer',
+            'game_score' => 'decimal:2',
+            'player_level' => 'integer',
         ];
     }
 

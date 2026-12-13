@@ -12,6 +12,7 @@ use Illuminate\Foundation\Events\Dispatchable;
 
 /**
  * Sent right away (never queued): players start the track at `starts_at`, server time, a moment after this event.
+ * Sent to everyone at once, so it carries nothing a player could use to answer (no hint).
  */
 class TrackPlayed implements ShouldBroadcastNow, ShouldRescue
 {
@@ -34,7 +35,6 @@ class TrackPlayed implements ShouldBroadcastNow, ShouldRescue
                 'provider' => $this->track->provider,
                 'preview_url' => $this->track->preview_url,
                 'audio' => $this->track->audio,
-                'hint' => $this->track->hint,
                 'answers' => $this->track->answers->map(fn ($answer): array => [
                     'id' => $answer->id,
                     'name' => $answer->type?->name,

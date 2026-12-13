@@ -45,6 +45,7 @@ class Room extends Model
         'is_autostart' => 'boolean',
         'is_random' => 'boolean',
         'is_featured' => 'boolean',
+        'has_player_levels' => 'boolean',
     ];
 
     protected $fillable = [
@@ -63,6 +64,7 @@ class Room extends Model
         'track_duration',
         'pause_between_rounds',
         'discord_webhook_url',
+        'has_player_levels',
     ];
 
     public function getRouteKeyName()
@@ -270,6 +272,7 @@ class Room extends Model
             'tracks_by_round' => (int) $this->tracks_by_round,
             'pause_between_tracks' => (int) $this->pause_between_tracks,
             'pause_between_rounds' => (int) $this->pause_between_rounds,
+            'has_player_levels' => (bool) $this->has_player_levels,
         ];
     }
 

@@ -904,7 +904,36 @@
   }
 
   .room-input-wrap {
-    @apply flex items-stretch gap-2 rounded-xl border border-white/10 bg-brand-deep p-1.5 shadow-md;
+    @apply relative flex items-stretch gap-2 rounded-xl border border-white/10 bg-brand-deep p-1.5 shadow-md transition-[border-color,opacity] duration-300;
+  }
+
+  .room-input-wrap--complete {
+    @apply border-brand-accent/50;
+  }
+
+  .room-input-wrap--complete .room-input {
+    @apply placeholder-brand-accent-light;
+  }
+
+  .room-point-pops {
+    @apply pointer-events-none absolute -top-2 right-28 z-20 flex flex-col items-end;
+  }
+
+  .room-point-pop {
+    @apply absolute right-0 flex items-baseline gap-1 whitespace-nowrap rounded-full bg-brand-accent px-2.5 py-0.5 text-base font-black tabular-nums text-brand-midnight shadow-lg shadow-brand-accent/30;
+    animation: room-point-pop 1.4s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  }
+
+  .room-point-pop small {
+    @apply text-[10px] font-bold;
+  }
+
+  .room-point-pop--bonus {
+    @apply bg-brand-secondary shadow-brand-secondary/30;
+  }
+
+  .room-point-pop--zero {
+    @apply bg-white/15 text-white/70 shadow-none;
   }
 
   .room-input-wrap:focus-within {
@@ -980,8 +1009,270 @@
     @apply flex items-center rounded-md border border-white/10 bg-brand-midnight px-3 py-1.5 text-sm text-white/80 shadow-md transition-all duration-300;
   }
 
+  /* A found answer: green, with its type, like the letters it may replace. */
   .room-answer-chip--found {
+    @apply gap-2 border-emerald-400/45 bg-emerald-500/15 text-white;
+  }
+
+  .room-answer-chip--found .room-answer-chip__type {
+    @apply text-emerald-300/80;
+  }
+
+  .room-answer-chip__check {
+    @apply h-4 w-4 shrink-0 text-emerald-300;
+  }
+
+  .room-answer-chip__value {
     @apply font-semibold text-white;
+  }
+
+  /* One line under the input: this player's level and its assists, then the answers to find. */
+  .room-answer-chips-row {
+    @apply relative mt-4 flex min-w-0 flex-wrap items-center gap-2 sm:gap-3;
+  }
+
+  .room-answer-chips {
+    @apply flex min-w-0 flex-1 flex-wrap gap-2 text-sm sm:gap-3;
+  }
+
+  .room-level-status {
+    @apply flex shrink-0 items-center gap-2;
+  }
+
+  .room-level-pill {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-sm text-white/70 transition-colors hover:border-white/30 hover:text-white;
+  }
+
+  .room-level-pill__value {
+    @apply font-semibold text-white;
+  }
+
+  /* Easy level: the multiple choice of an answer, opened from its chip. */
+  .room-chip-choices-btn {
+    @apply -my-0.5 -mr-1.5 ml-2 inline-flex items-center gap-1.5 rounded-md border border-brand-primary/50 bg-brand-primary/20 px-2 py-0.5 text-xs font-semibold text-white transition-colors hover:bg-brand-primary/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary/60 disabled:opacity-50;
+  }
+
+  .room-chip-choices-btn__penalty {
+    @apply rounded-full bg-amber-400/15 px-1.5 text-[11px] font-bold tabular-nums text-amber-200;
+  }
+
+  /* What an assist costs on an answer still to find (−25 %, −50 %). */
+  .room-points-share {
+    @apply rounded-full bg-amber-400/15 px-1.5 text-[11px] font-bold tabular-nums text-amber-200;
+  }
+
+  .room-answer-chip__lost {
+    @apply ml-2 text-xs font-semibold text-white/50 line-through;
+  }
+
+  .room-choices-popover {
+    @apply w-80 max-w-[calc(100vw-1rem)] rounded-lg p-3;
+  }
+
+  .room-choices-popover__title {
+    @apply mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-[11px] font-bold uppercase tracking-wider text-white/60;
+  }
+
+  .room-choices-popover__rule {
+    @apply font-semibold normal-case tracking-normal text-amber-200/90;
+  }
+
+  .room-choices-popover__options {
+    @apply grid grid-cols-1 gap-2;
+  }
+
+  .room-answer-chip--letters {
+    @apply gap-2 border-yellow-300/40 py-1;
+  }
+
+  .room-answer-chip__type {
+    @apply text-[10px] font-bold uppercase tracking-wider text-white/50;
+  }
+
+  .room-letter-mask {
+    @apply flex flex-wrap items-end gap-x-2.5 gap-y-1;
+  }
+
+  .room-letter-mask__word {
+    @apply flex items-end gap-0.5;
+  }
+
+  .room-letter-mask__letter {
+    @apply inline-flex h-6 w-4 items-center justify-center rounded-sm bg-yellow-300 text-sm font-black uppercase text-brand-midnight;
+    animation: room-tile-flip 0.45s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+    animation-delay: calc(var(--tile, 0) * 25ms);
+  }
+
+  .room-letter-mask__slot {
+    @apply inline-block h-6 w-4 rounded-sm border-b-2 border-white/40 bg-white/5;
+    animation: room-tile-in 0.3s ease-out both;
+    animation-delay: calc(var(--tile, 0) * 25ms);
+  }
+
+  /* Multiple choice options: large targets. */
+  .room-choice-option {
+    @apply flex min-h-11 items-center gap-2.5 rounded-lg border border-white/10 bg-brand-deep px-3 py-2 text-left text-sm font-semibold text-white transition-all duration-150 hover:-translate-y-px hover:border-brand-primary/60 hover:bg-brand-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary/60 active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .room-choice-option__key {
+    @apply inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-white/10 text-xs font-black text-white/70;
+  }
+
+  .room-pop-enter-active,
+  .room-pop-leave-active {
+    transition:
+      opacity 0.2s ease,
+      transform 0.2s ease;
+  }
+
+  .room-pop-enter-from,
+  .room-pop-leave-to {
+    opacity: 0;
+    transform: translateY(4px) scale(0.96);
+  }
+
+  .room-letter-mask__mark {
+    @apply inline-flex h-6 items-end text-sm font-bold text-white/70;
+  }
+
+  /* Wait before a track or a game: same height as the progress bar. */
+  .room-countdown {
+    @apply relative h-6 w-full overflow-hidden bg-brand-midnight/70;
+  }
+
+  .room-countdown__fill {
+    @apply absolute inset-0 origin-left bg-brand-accent/70;
+    transition: transform 150ms linear;
+  }
+
+  .room-countdown--waiting .room-countdown__fill {
+    @apply bg-brand-accent/30;
+    background-image: linear-gradient(100deg, transparent 20%, rgb(var(--color-accent-light) / 0.35) 50%, transparent 80%);
+    background-size: 40% 100%;
+    background-repeat: no-repeat;
+  }
+
+  .room-countdown__content {
+    @apply absolute inset-0 flex items-center justify-center gap-2 px-3 text-sm font-medium text-white;
+  }
+
+  .room-countdown__message {
+    @apply truncate;
+  }
+
+  .room-countdown__seconds {
+    @apply inline-flex h-[1.125rem] min-w-[1.375rem] items-center justify-center rounded bg-white/15 px-1 text-xs font-bold tabular-nums;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .room-countdown--waiting .room-countdown__fill {
+      animation: room-countdown-sweep 1.6s ease-in-out infinite;
+    }
+
+    .room-countdown-message-enter-active,
+    .room-countdown-message-leave-active {
+      transition:
+        opacity 0.2s ease,
+        transform 0.2s ease;
+    }
+
+    .room-countdown-message-enter-from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+
+    .room-countdown-message-leave-to {
+      opacity: 0;
+      transform: translateY(-6px);
+    }
+
+    .room-countdown-seconds-enter-active {
+      transition:
+        opacity 0.25s ease,
+        transform 0.25s cubic-bezier(0.3, 1.5, 0.5, 1);
+    }
+
+    .room-countdown-seconds-enter-from {
+      opacity: 0;
+      transform: scale(1.5);
+    }
+  }
+
+  .room-countdown-seconds-leave-active {
+    display: none;
+  }
+
+  /* One state of the player replaces another (wait, loading, track) without a jump. */
+  .room-phase-enter-active,
+  .room-phase-leave-active {
+    transition: opacity 0.25s ease;
+  }
+
+  .room-phase-leave-active {
+    position: absolute;
+    inset: 0;
+  }
+
+  .room-phase-enter-from,
+  .room-phase-leave-to {
+    opacity: 0;
+  }
+
+  /* Progress bar: speed bonus zone, fill, playhead, then seconds left. */
+  .room-progress {
+    @apply relative h-6 w-full overflow-hidden bg-brand-midnight/70;
+  }
+
+  .room-progress__fill {
+    @apply absolute inset-y-0 left-0 z-[1] bg-brand-accent/90 transition-[width,background-color] duration-500 ease-linear;
+  }
+
+  .room-progress__fill--bonus {
+    @apply bg-brand-primary/85;
+  }
+
+  .room-progress__bonus {
+    @apply absolute inset-y-0 left-0 z-[2] flex items-center justify-end border-r border-dashed border-brand-primary-light/70 pr-1 text-brand-primary-light transition-opacity duration-500;
+    background: repeating-linear-gradient(135deg, rgb(var(--color-primary) / 0.16) 0 6px, transparent 6px 12px);
+  }
+
+  .room-progress__bonus--over {
+    @apply opacity-35;
+  }
+
+  .room-progress__bonus-icon {
+    @apply h-3.5 w-3.5 drop-shadow;
+  }
+
+  .room-progress__playhead {
+    @apply pointer-events-none absolute inset-y-0 z-[3] w-0.5 -translate-x-1/2 bg-white transition-[left] duration-500 ease-linear;
+    box-shadow: 0 0 8px 2px rgb(255 255 255 / 0.5);
+  }
+
+  .room-progress__time {
+    @apply pointer-events-none absolute inset-y-0 right-2 z-40 flex items-center text-xs font-bold tabular-nums text-white/85;
+    text-shadow: 0 1px 2px rgb(0 0 0 / 0.7);
+  }
+
+  .room-progress--ending .room-progress__time {
+    @apply text-brand-secondary;
+  }
+
+  .room-progress--ending .room-progress__fill {
+    animation: room-progress-ending 1s ease-in-out infinite;
+  }
+
+  .room-player__assist--reached {
+    animation: room-assist-reached 0.5s ease-out;
+  }
+
+  /* Player levels on the progress bar: when each assist shows. */
+  .room-player__assist {
+    @apply absolute top-1/2 z-30 flex h-5 w-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-yellow-300 bg-brand-midnight text-[10px] font-black text-yellow-300 transition-colors duration-300;
+  }
+
+  .room-player__assist--reached {
+    @apply bg-yellow-300 text-brand-midnight shadow-[0_0_8px] shadow-yellow-300/70;
   }
 
   .room-answer-badge {
@@ -1052,6 +1343,7 @@
     }
 
     .room-answer-chips-row {
+      @apply mt-3;
       min-height: 2rem;
     }
 
@@ -1061,6 +1353,19 @@
 
     .room-answer-chips .room-answer-chip {
       @apply shrink-0 px-2 py-1 text-xs;
+    }
+
+    .room-letter-mask__letter,
+    .room-letter-mask__slot {
+      @apply h-5 w-3.5 text-xs;
+    }
+
+    .room-letter-mask__mark {
+      @apply h-5 text-xs;
+    }
+
+    .room-level-pill {
+      @apply px-2.5 py-0.5 text-xs;
     }
   }
 
@@ -1405,6 +1710,22 @@
     .room-player-shell--mobile .room-player__marker-avatar {
       @apply h-4 w-4;
     }
+
+    .room-player-shell--mobile .room-progress {
+      @apply h-4;
+    }
+
+    .room-player-shell--mobile .room-progress__time {
+      @apply text-[9px];
+    }
+
+    .room-player-shell--mobile .room-progress__bonus-icon {
+      @apply h-2.5 w-2.5;
+    }
+
+    .room-player-shell--mobile .room-player__assist {
+      @apply h-3.5 w-3.5 border text-[8px];
+    }
   }
 
   /* ── Room action bar ── */
@@ -1414,6 +1735,151 @@
 
   .room-actions {
     @apply flex max-w-full flex-wrap items-center gap-2;
+  }
+
+  /* Groups read left to right: the player's level, moderator controls, rankings and chat, then icon shortcuts. */
+  .room-actions__group {
+    @apply flex items-center gap-1.5;
+  }
+
+  .room-actions > .room-actions__group ~ .room-actions__group {
+    @apply border-l border-white/10 pl-2;
+  }
+
+  .room-action-btn--icon {
+    @apply px-2.5;
+  }
+
+  .room-level-trigger__label {
+    @apply hidden text-[10px] text-white/50 lg:inline;
+  }
+
+  .room-level-trigger__value {
+    @apply text-brand-accent-light;
+  }
+
+  .room-show-header {
+    @apply flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between md:mb-6 md:gap-3;
+  }
+
+  .room-show-header__title {
+    @apply flex min-w-0 items-center gap-2 sm:gap-3;
+  }
+
+  .room-connection {
+    @apply inline-flex shrink-0 items-center gap-1.5 text-xs font-medium sm:text-sm;
+  }
+
+  .room-connection--connected {
+    @apply p-1;
+  }
+
+  .room-connection--reconnecting {
+    @apply text-brand-secondary;
+  }
+
+  .room-connection__dot {
+    @apply h-2 w-2 shrink-0 rounded-full bg-brand-accent;
+  }
+
+  .room-connection--reconnecting .room-connection__dot {
+    @apply animate-pulse bg-brand-secondary;
+  }
+
+  /* Popovers tethered to their trigger: CSS anchor positioning, or left/top from useAnchoredPopover.js without it. */
+  .anchored-popover {
+    @apply border border-white/10 bg-brand-midnight p-0 text-white shadow-2xl shadow-black/60;
+    position: fixed;
+    inset: auto;
+    margin: 0;
+  }
+
+  @supports (position-area: block-end) {
+    .anchored-popover--menu {
+      position-area: block-end span-inline-end;
+      position-try-fallbacks:
+        flip-block,
+        flip-inline,
+        flip-block flip-inline;
+      margin-block: 0.5rem;
+    }
+
+    .anchored-popover--tooltip {
+      position-area: block-end;
+      position-try-fallbacks: flip-block;
+      margin-block: 0.375rem;
+    }
+  }
+
+  .anchored-popover--tooltip {
+    @apply whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium normal-case tracking-normal text-white/90;
+  }
+
+  .anchored-popover--tooltip-wide {
+    @apply max-w-xs whitespace-normal text-left leading-snug;
+  }
+
+  .room-level-menu {
+    @apply w-64 overflow-hidden rounded-lg text-sm;
+  }
+
+  .room-level-menu__item {
+    @apply flex w-full items-center gap-2 rounded-md px-3 py-2 text-left font-semibold text-white/80 outline-none transition-colors disabled:opacity-50;
+  }
+
+  .room-level-menu__assists {
+    @apply text-xs font-normal text-white/50;
+  }
+
+  .room-level-menu__item:hover,
+  .room-level-menu__item:focus {
+    @apply bg-white/5 text-white;
+  }
+
+  .room-level-menu__item:focus-visible {
+    @apply ring-2 ring-inset ring-brand-accent/60;
+  }
+
+  .room-level-menu__item::before {
+    @apply inline-block w-4 shrink-0 text-center text-brand-accent-light;
+    content: '';
+  }
+
+  .room-level-menu__item[aria-checked='true'] {
+    @apply text-white;
+  }
+
+  .room-level-menu__item[aria-checked='true']::before {
+    content: '✓';
+    content: '✓' / '';
+  }
+
+  .room-level-menu__note {
+    @apply px-4 py-3 text-xs leading-relaxed text-white/60;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .anchored-popover {
+      opacity: 0;
+      translate: 0 -0.25rem;
+      transition:
+        opacity 0.15s,
+        translate 0.15s,
+        display 0.15s,
+        overlay 0.15s;
+      transition-behavior: allow-discrete;
+    }
+
+    .anchored-popover:popover-open {
+      opacity: 1;
+      translate: 0 0;
+      transition-duration: 0.1s;
+
+      @starting-style {
+        opacity: 0;
+        translate: 0 -0.25rem;
+      }
+    }
   }
 
   .room-action-btn {
@@ -1775,7 +2241,7 @@
 
   35% {
     transform: scale(1.08);
-    box-shadow: 0 0 14px rgb(var(--color-accent) / 0.35);
+    box-shadow: 0 0 14px rgb(52 211 153 / 0.4);
   }
 
   100% {
@@ -2090,6 +2556,14 @@ body {
     @apply mb-0 mt-0.5 px-1 py-0 text-[9px];
   }
 
+  .track-card__level {
+    @apply mb-1.5 mr-1 inline-flex items-center border border-white/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-widest text-white/60;
+  }
+
+  .track-card__level--inline {
+    @apply mb-0 mt-0.5 px-1 py-0 text-[9px];
+  }
+
   .track-card__result--perfect {
     @apply bg-joy-gold text-brand-midnight;
   }
@@ -2305,5 +2779,118 @@ body {
 
   50% {
     opacity: 0.35;
+  }
+}
+
+@keyframes room-point-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.6);
+  }
+
+  15% {
+    opacity: 1;
+    transform: translateY(0) scale(1.12);
+  }
+
+  30% {
+    transform: translateY(-4px) scale(1);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(-36px) scale(1);
+  }
+}
+
+@keyframes room-tile-flip {
+  0% {
+    opacity: 0;
+    transform: rotateX(90deg) scale(0.8);
+  }
+
+  100% {
+    opacity: 1;
+    transform: rotateX(0) scale(1);
+  }
+}
+
+@keyframes room-tile-in {
+  0% {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes room-progress-ending {
+  0%,
+  100% {
+    filter: none;
+  }
+
+  50% {
+    filter: brightness(1.4) saturate(1.2);
+  }
+}
+
+/* The markers are centred with the `translate` property (Tailwind v4): animate `scale` only, so it does not move them. */
+@keyframes room-assist-reached {
+  0%,
+  100% {
+    scale: 1;
+  }
+
+  40% {
+    scale: 1.45;
+  }
+}
+
+/* Room gameplay animations are feedback, not information: they stop for players who ask for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  .room-input-wrap--flash-good,
+  .room-input-wrap--flash-almost,
+  .room-input-wrap--flash-bad,
+  .room-input-wrap .room-input-field,
+  .room-answer-chip--flash,
+  .room-letter-mask__letter,
+  .room-letter-mask__slot,
+  .room-progress--ending .room-progress__fill,
+  .room-player__assist--reached {
+    animation: none !important;
+  }
+
+  .room-point-pop {
+    animation-name: room-point-fade !important;
+  }
+
+  .room-progress__fill,
+  .room-progress__playhead {
+    transition: none;
+  }
+}
+
+@keyframes room-point-fade {
+  0%,
+  70% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes room-countdown-sweep {
+  from {
+    background-position: -40% 0;
+  }
+
+  to {
+    background-position: 140% 0;
   }
 }

@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Enums\HolidayMode;
+use App\Enums\PlayerLevel;
 use App\Models\User;
 use App\Services\Chat\ChatReactionService;
 use App\Services\Donations\DonationGoalService;
@@ -67,6 +68,7 @@ class HandleInertiaRequests extends Middleware
                         'is_public_moderator' => $user->isPublicModerator(),
                         'team' => $user->team,
                         'elo' => $user->elo ?? 1500,
+                        'player_level' => ($user->player_level ?? PlayerLevel::Medium)->value,
                         'level' => $user->userLevel?->level ?? 1,
                         'current_xp' => $user->userLevel?->current_xp ?? 0,
                         'xp_for_next_level' => $user->userLevel?->xp_for_next_level ?? 100,
@@ -133,7 +135,7 @@ class HandleInertiaRequests extends Middleware
             'language' => function () {
                 $locale = app()->getLocale();
 
-                return Cache::remember("inertia_translations_v100_{$locale}", 3600, function () use ($locale) {
+                return Cache::remember("inertia_translations_v101_{$locale}", 3600, function () use ($locale) {
                     return translations(
                         base_path('lang/'.$locale.'.json')
                     );
