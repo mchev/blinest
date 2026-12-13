@@ -44,6 +44,9 @@ function userScore(user) {
   return scores[user.id] ?? 0
 }
 
+/** 12.375 → "12,38": points are shares (0.75, 0.5), never shown past the hundredth. */
+const formatScore = (score) => Number(score || 0).toLocaleString(document.documentElement.lang || undefined, { maximumFractionDigits: 2 })
+
 function canLinkToProfile(user) {
   return Boolean(user?.id && !user.is_guest)
 }
@@ -116,7 +119,7 @@ watch(
     }
 
     const template = page.props.language?.['You are #:rank with :score points'] ?? 'You are #:rank with :score points'
-    myStandingAnnouncement.value = template.replace(':rank', myStanding.value.rank).replace(':score', myStanding.value.score)
+    myStandingAnnouncement.value = template.replace(':rank', myStanding.value.rank).replace(':score', formatScore(myStanding.value.score))
   },
 )
 
@@ -211,7 +214,7 @@ onBeforeUnmount(() => {
               </div>
             </div>
             <div class="shrink-0 font-bold" :class="[compact ? 'text-lg' : 'text-base sm:text-lg', index === 0 ? 'text-brand-secondary' : 'text-white']">
-              {{ userScore(user) }}
+              {{ formatScore(userScore(user)) }}
               <sup class="text-xs text-white/50">{{ __('PTS') }}</sup>
             </div>
           </li>
@@ -229,7 +232,7 @@ onBeforeUnmount(() => {
         <span class="room-rank-me-bar__rank">#{{ myStanding.rank }}</span>
         <span class="min-w-0 flex-grow truncate text-left">{{ __('Your position') }}</span>
         <span class="font-bold text-white">
-          {{ myStanding.score }}
+          {{ formatScore(myStanding.score) }}
           <sup class="text-xs text-white/50">{{ __('PTS') }}</sup>
         </span>
       </button>

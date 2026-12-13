@@ -58,4 +58,19 @@ class RoundScoreServiceAggregationTest extends TestCase
         $this->assertSame([], $service->getAllScores($roundId));
         $this->assertSame([], $service->getAllTracksHistory($roundId));
     }
+
+    public function test_scores_made_of_shares_of_points_are_read_to_the_hundredth(): void
+    {
+        $service = app(RoundScoreService::class);
+        $roundId = 4343;
+
+        foreach ([0.1, 0.2, 1.13, 0.75, 10.2] as $points) {
+            $service->addScore($roundId, 10, $points);
+            $service->addRawScore($roundId, 10, $points);
+        }
+
+        $this->assertSame(12.38, $service->getUserScore($roundId, 10));
+        $this->assertSame([10 => 12.38], $service->getAllScores($roundId));
+        $this->assertSame([10 => 12.38], $service->getAllRawScores($roundId));
+    }
 }

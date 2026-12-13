@@ -4,6 +4,9 @@ import axios from 'axios'
 import MinigamePlayLayout from '../shared/MinigamePlayLayout.vue'
 import MinigamePlayer from '../shared/MinigamePlayer.vue'
 import { pickWrongMessageKey } from '../shared/wrongMessageKeys.js'
+import { useTranslate } from '@/composables/useTranslate'
+
+const __ = useTranslate()
 
 const QUESTIONS_PER_ROUND = 5
 
