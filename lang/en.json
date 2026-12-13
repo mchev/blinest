@@ -977,5 +977,7 @@
     "Track :number of :total": "Track :number of :total",
     "Next track": "Next track",
     "Listen up…": "Listen up…",
-    "Here it comes…": "Here it comes…"
+    "Here it comes…": "Here it comes…",
+    "This game is played at :current. :next applies from the next game.": "This game is played at :current. :next applies from the next game.",
+    "Level change pending": "Level change pending"
 }
