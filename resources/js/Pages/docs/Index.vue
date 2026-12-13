@@ -265,6 +265,21 @@ const __ = (key, replace = {}) => {
             </svg>
           </Link>
 
+          <Link :href="route('docs.player-levels')" class="group flex items-center gap-4 rounded-lg border border-slate-700 bg-slate-800/50 p-4 transition-all hover:bg-slate-800/70">
+            <div class="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-lg bg-amber-500/20 transition-colors group-hover:bg-amber-500/30">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-6 w-6 text-amber-400">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-9.75 0h9.75" />
+              </svg>
+            </div>
+            <div class="flex-1">
+              <h3 class="font-semibold text-white transition-colors group-hover:text-amber-400">{{ __('Player levels') }}</h3>
+              <p class="mt-1 text-xs text-neutral-400">{{ __('From the multiple choice in Easy to no help at all in Expert.') }}</p>
+            </div>
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-5 w-5 text-neutral-400 transition-colors group-hover:text-amber-400">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+            </svg>
+          </Link>
+
           <Link :href="route('docs.create-content')" class="group flex items-center gap-4 rounded-lg border border-slate-700 bg-slate-800/50 p-4 transition-all hover:bg-slate-800/70">
             <div class="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-lg bg-teal-500/20 transition-colors group-hover:bg-teal-500/30">
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-6 w-6 text-teal-400">

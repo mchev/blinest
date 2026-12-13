@@ -5,6 +5,7 @@ $now = now()->toAtomString();
 $docPaths = [
     ['path' => '/docs', 'priority' => '0.60'],
     ['path' => '/docs/howto', 'priority' => '0.65'],
+    ['path' => '/docs/player-levels', 'priority' => '0.55'],
     ['path' => '/docs/glossary', 'priority' => '0.55'],
     ['path' => '/docs/create-content', 'priority' => '0.55'],
     ['path' => '/docs/support', 'priority' => '0.55'],

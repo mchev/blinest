@@ -7,6 +7,7 @@ use App\Http\Controllers\Docs\EloController;
 use App\Http\Controllers\Docs\GlossaryController;
 use App\Http\Controllers\Docs\HowToController;
 use App\Http\Controllers\Docs\OverviewController;
+use App\Http\Controllers\Docs\PlayerLevelsController;
 use App\Http\Controllers\Docs\SupportController;
 use App\Http\Controllers\FAQController;
 use App\Http\Controllers\HomeController;
@@ -35,6 +36,9 @@ return function (string $namePrefix): void {
 
     Route::get('docs/elo', [EloController::class, 'index'])
         ->name($namePrefix.'docs.elo');
+
+    Route::get('docs/player-levels', [PlayerLevelsController::class, 'index'])
+        ->name($namePrefix.'docs.player-levels');
 
     Route::get('docs/glossary', [GlossaryController::class, 'index'])
         ->name($namePrefix.'docs.glossary');

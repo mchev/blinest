@@ -21,6 +21,7 @@ Blinest runs official public rooms (80s, 2000s, Disney, French songs, rock, pop,
 
 - [Home]({$baseUrl}/): Public and private rooms, mini-games, room search.
 - [How to play]({$baseUrl}/docs/howto): Step-by-step guide to join a room and play a blind test.
+- [Player levels]({$baseUrl}/docs/player-levels): Easy, Intermediate, Hard or Expert: the assists of each level and how answers score.
 - [FAQ]({$baseUrl}/docs/faq): Frequently asked questions about accounts, rooms, scores and rules.
 - [Glossary]({$baseUrl}/docs/glossary): Definitions of blind test, room, round, track, score, level, ELO, XP, playlist.
 

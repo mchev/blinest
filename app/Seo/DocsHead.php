@@ -27,6 +27,13 @@ class DocsHead
             ->description(__('Docs elo description')));
     }
 
+    public function applyPlayerLevels(): void
+    {
+        $this->applyPage('docs/player-levels', fn ($head) => $head
+            ->title(__('Docs player levels title'))
+            ->description(__('Docs player levels description')));
+    }
+
     public function applyHowTo(): void
     {
         $this->applyPage('docs/howto', function ($head): void {

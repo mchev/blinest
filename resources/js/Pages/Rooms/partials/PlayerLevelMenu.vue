@@ -1,4 +1,5 @@
 <script setup>
+import { Link } from '@inertiajs/vue3'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue'
 import { PLAYER_LEVELS, playerLevelLabel, usePlayerLevel } from '@/composables/usePlayerLevel'
 import { placeNextToAnchor } from '@/composables/useAnchoredPopover'
@@ -156,6 +157,7 @@ onBeforeUnmount(() => {
       <p class="room-level-menu__note">
         <span v-if="roundIsPlaying" class="mb-1 block font-semibold text-brand-secondary">{{ __('A change applies from the next round') }}</span>
         {{ __('Without help, an answer scores in full with its bonuses, whatever your level. After an assist it scores less.') }}
+        <Link :href="route('docs.player-levels')" class="mt-1.5 block font-semibold text-brand-accent hover:text-brand-accent-light">{{ __('How the levels work') }} →</Link>
       </p>
     </div>
   </div>

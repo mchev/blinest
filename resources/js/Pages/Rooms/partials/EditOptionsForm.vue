@@ -1,5 +1,5 @@
 <script setup>
-import { usePage, useForm } from '@inertiajs/vue3'
+import { Link, usePage, useForm } from '@inertiajs/vue3'
 import TextInput from '@/Components/TextInput.vue'
 import CheckboxInput from '@/Components/CheckboxInput.vue'
 import LoadingButton from '@/Components/LoadingButton.vue'
@@ -127,6 +127,7 @@ const update = () => {
 
       <p v-if="form.has_player_levels" class="mt-3 text-sm text-neutral-400">
         {{ __('Each player chooses a level that sets their assists (hint, first letters, multiple choice). An answer found without help scores in full. Applies from the next round.') }}
+        <Link :href="route('docs.player-levels')" class="font-semibold text-brand-accent hover:text-brand-accent-light">{{ __('How the levels work') }}</Link>
       </p>
 
       <div class="mt-4" v-show="form.has_password">
