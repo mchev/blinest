@@ -23,6 +23,9 @@ const emptyState = () => ({
 })
 
 const state = reactive(emptyState())
+
+/** The level the server locked for the round (its first assists): kept between tracks, unlike `state`. */
+const roundLevel = reactive({ roundId: null, level: null })
 let timers = []
 let loadGeneration = 0
 
@@ -41,6 +44,8 @@ const isCurrent = (roundId, trackId) => state.roundId === roundId && state.track
 
 const applyAssists = (data) => {
   state.level = data.level
+  roundLevel.roundId = state.roundId
+  roundLevel.level = data.level
   state.points = data.points || state.points
   state.schedule = data.schedule || []
   state.hint = data.hint
@@ -158,5 +163,5 @@ const choose = async (answerId, option, currentTime) => {
 }
 
 export function usePlayerLevelTrack() {
-  return { state, loadForTrack, reset, openChoices, choose }
+  return { state, roundLevel, loadForTrack, reset, openChoices, choose }
 }

@@ -2,6 +2,8 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue'
 import { PLAYER_LEVELS, playerLevelLabel, usePlayerLevel } from '@/composables/usePlayerLevel'
 import { placeNextToAnchor } from '@/composables/useAnchoredPopover'
+import { usePlayerLevelTrack } from '@/composables/usePlayerLevelTrack'
+import Tooltip from '@/Components/Tooltip.vue'
 
 /**
  * Rooms with player levels: the player's level as a menu button in the room header (one radio item per level).
@@ -15,6 +17,7 @@ const props = defineProps({
 })
 
 const { current, saving, choose } = usePlayerLevel()
+const { roundLevel } = usePlayerLevelTrack()
 
 const triggerId = useId()
 const menuId = useId()
@@ -31,6 +34,15 @@ let enterOnOpen = false
 
 const currentLabel = computed(() => playerLevelLabel(current.value) ?? 'Medium')
 const roundIsPlaying = computed(() => Boolean(props.round?.is_playing))
+
+/** The level this game is played at, when the player chose another one since it started (it applies to the next game). */
+const levelInPlay = computed(() => {
+  if (!roundIsPlaying.value || roundLevel.roundId !== props.round?.id || roundLevel.level === null || roundLevel.level === current.value) {
+    return null
+  }
+
+  return playerLevelLabel(roundLevel.level)
+})
 
 const items = () => [...(group.value?.querySelectorAll('button:not([disabled])') ?? [])]
 
@@ -123,6 +135,13 @@ onBeforeUnmount(() => {
       <path fill-rule="evenodd" d="M5.22 8.22a.75.75 0 0 1 1.06 0L10 11.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 9.28a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd" />
     </svg>
   </button>
+  <Tooltip v-if="levelInPlay" :text="__('This game is played at :current. :next applies from the next game.', { current: __(levelInPlay), next: __(currentLabel) })" wide toggletip>
+    <button type="button" class="room-level-pending" :aria-label="__('Level change pending')">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4" aria-hidden="true">
+        <path fill-rule="evenodd" d="M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-8-5a.75.75 0 0 1 .75.75v4.5a.75.75 0 0 1-1.5 0v-4.5A.75.75 0 0 1 10 5Zm0 10a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z" clip-rule="evenodd" />
+      </svg>
+    </button>
+  </Tooltip>
   <div :id="menuId" ref="menu" popover="auto" class="anchored-popover anchored-popover--menu room-level-menu" @toggle="onToggle" @keydown="onMenuKeydown">
     <div ref="group" focusgroup="menu nomemory" :aria-labelledby="triggerId">
       <div role="group" :aria-label="__('Player level')" class="p-1">

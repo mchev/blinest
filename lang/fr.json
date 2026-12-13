@@ -1724,5 +1724,7 @@
     "Track :number of :total": "Extrait :number sur :total",
     "Next track": "Prochain extrait",
     "Listen up…": "Tends l'oreille…",
-    "Here it comes…": "Ça arrive…"
+    "Here it comes…": "Ça arrive…",
+    "This game is played at :current. :next applies from the next game.": "La partie en cours se joue en :current. :next s’applique à partir de la partie suivante.",
+    "Level change pending": "Changement de niveau en attente"
 }
