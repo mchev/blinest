@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\PlayerLevel;
 use App\Http\Traits\HasPicture;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -42,6 +43,7 @@ class User extends Authenticatable
         'is_guest',
         'guest_token',
         'show_donation_history_on_profile',
+        'player_level',
     ];
 
     /**
@@ -66,6 +68,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'is_guest' => 'boolean',
             'show_donation_history_on_profile' => 'boolean',
+            'player_level' => PlayerLevel::class,
         ];
     }
 

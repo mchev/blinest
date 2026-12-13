@@ -17,6 +17,7 @@ class RoundFinalizationService
     public function __construct(
         private RoundScoreService $roundScoreService,
         private EloService $eloService,
+        private RoundPlayerLevelService $playerLevels,
     ) {}
 
     public function finalize(Round $round): RoundFinalizationResult
@@ -73,10 +74,13 @@ class RoundFinalizationService
                 ->get()
                 ->keyBy('id');
 
-            $podium = $this->buildPodium($scores, $users);
+            // With player levels, the ELO and the room rankings use the raw score; the podium keeps the game points.
+            $rankingScores = $round->has_player_levels ? $this->rawScores($round, $scores) : $scores;
+
+            $podium = $this->buildPodium($rankingScores, $users);
             $this->calculateTrackPositions($tracksHistory, $scores);
 
-            $result = $this->eloService->updateElosForRound($round, $podium, $tracksHistory);
+            $result = $this->eloService->updateElosForRound($round, $podium, $tracksHistory, $this->playerLevelStandingData($round, $scores));
             $standings = $result['standings'];
             $eloUpdates = $result['elo_updates'];
 
@@ -88,10 +92,11 @@ class RoundFinalizationService
 
             $this->assertStandingsHaveTotals($standings, $round->id);
 
-            $this->updateTotalScores($round, $scores, $users);
+            $this->updateTotalScores($round, $rankingScores, $users);
 
             if ($hadRedisScores) {
                 $this->roundScoreService->cleanup($round->id);
+                $this->playerLevels->cleanup($round->id);
             }
 
             if ($snapshot['source'] === 'database' || $round->scores()->exists()) {
@@ -137,6 +142,41 @@ class RoundFinalizationService
             'tracks_history' => $this->tracksHistoryFromDatabase($round),
             'source' => 'database',
         ];
+    }
+
+    /**
+     * Every player of the round, with their raw score (0 when they only scored with assists).
+     *
+     * @param  array<int, float>  $scores
+     * @return array<int, float>
+     */
+    private function rawScores(Round $round, array $scores): array
+    {
+        $rawScores = $this->roundScoreService->getAllRawScores($round->id);
+
+        return collect($scores)
+            ->mapWithKeys(fn ($score, $userId) => [$userId => (float) ($rawScores[$userId] ?? 0)])
+            ->all();
+    }
+
+    /**
+     * @param  array<int, float>  $scores
+     * @return array<int, array{game_score: float, player_level: int|null}>
+     */
+    private function playerLevelStandingData(Round $round, array $scores): array
+    {
+        if (! $round->has_player_levels) {
+            return [];
+        }
+
+        $levels = $this->playerLevels->playerLevels($round->id);
+
+        return collect($scores)
+            ->mapWithKeys(fn ($score, $userId) => [$userId => [
+                'game_score' => (float) $score,
+                'player_level' => $levels[$userId] ?? null,
+            ]])
+            ->all();
     }
 
     /**

@@ -4,13 +4,15 @@ namespace App\Http\Controllers;
 
 use App\Events\NewScore;
 use App\Events\TrackEnded;
-use App\Events\UserHasFoundAllTheAnswers;
 use App\Models\Round;
 use App\Models\Score;
 use App\Models\Track;
+use App\Models\User;
 use App\Models\Vote;
 use App\Services\Answers\AnswerMatcher;
+use App\Services\Answers\RoundAnswerRecorder;
 use App\Services\Rooms\RoomParticipationService;
+use App\Services\RoundPlayerLevelService;
 use App\Services\RoundScoreService;
 use App\Services\Tracks\TrackAnswerCacheService;
 use Illuminate\Http\JsonResponse;
@@ -57,7 +59,7 @@ class RoundController extends Controller
         ];
     }
 
-    public function check(Request $request, Round $round, Track $track)
+    public function check(Request $request, Round $round, Track $track, RoundAnswerRecorder $answerRecorder)
     {
         $this->ensureRoundParticipant($round);
 
@@ -83,7 +85,6 @@ class RoundController extends Controller
         $goodAnswers = [];
         $answers = [];
         $almostAnswers = false;
-        $duplicateAnswers = []; // Track duplicate answers to inform user
         $trackDuration = $round->room->track_duration;
 
         // Security: Validate currentTime is within reasonable bounds
@@ -99,7 +100,6 @@ class RoundController extends Controller
         }
 
         $currentTime = $this->effectiveAnswerTime($round, $currentTime);
-        $speedBonus = ($currentTime < ($trackDuration * 0.18));
 
         // Updates the words array
         $sanitized = sanitizeString($request->input('text'));
@@ -107,25 +107,11 @@ class RoundController extends Controller
         // Check for hint command (!indice or !hint)
         $textLower = strtolower(trim($request->input('text')));
         if ($textLower === '!indice' || $textLower === '!hint') {
-            if ($track->hint) {
-                return response()->json([
-                    'message' => [
-                        'type' => 'hint',
-                        'body' => $track->hint,
-                    ],
-                    'words' => $request->input('words', []),
-                    'good_answers' => [],
-                ]);
-            } else {
-                return response()->json([
-                    'message' => [
-                        'type' => 'bad',
-                        'body' => __('No hint available'),
-                    ],
-                    'words' => $request->input('words', []),
-                    'good_answers' => [],
-                ]);
-            }
+            return response()->json([
+                'message' => $this->hintMessage($round, $track),
+                'words' => $request->input('words', []),
+                'good_answers' => [],
+            ]);
         }
 
         $newWords = explode(' ', $sanitized);
@@ -136,23 +122,10 @@ class RoundController extends Controller
         $clientWords = is_array($clientWords) ? array_filter(array_map('trim', $clientWords), fn ($w) => ! empty($w)) : [];
         $userWords = array_unique(array_merge($newWords, $clientWords));
 
-        // Récupérer les answer_ids déjà trouvés depuis Redis (nouveau système)
-        // Fallback vers scores DB pour compatibilité avec anciens rounds
-        $roundScoreService = app(RoundScoreService::class);
-        $alreadyFoundAnswersIds = $roundScoreService->getFoundAnswerIds($round->id, $user->id, $track->id);
-
-        // Si Redis est vide, fallback vers scores DB (anciens rounds)
-        if (empty($alreadyFoundAnswersIds)) {
-            $alreadyFoundAnswersIds = $user->scores()
-                ->where('round_id', $round->id)
-                ->where('track_id', $track->id)
-                ->pluck('answer_id')
-                ->toArray();
-        }
-
+        $alreadyFoundAnswersIds = $this->foundAnswerIds($round, $user, $track);
+        $triedAnswerIds = $round->has_player_levels ? app(RoundPlayerLevelService::class)->triedAnswerIds($round->id, $user->id, $track->id) : [];
         $trackAnswers = app(TrackAnswerCacheService::class)->answersForTrack($track);
-
-        $remainingAnswers = $trackAnswers->whereNotIn('id', $alreadyFoundAnswersIds)->all();
+        $remainingAnswers = $trackAnswers->whereNotIn('id', [...$alreadyFoundAnswersIds, ...$triedAnswerIds])->all();
 
         $matcher = app(AnswerMatcher::class);
 
@@ -166,115 +139,23 @@ class RoundController extends Controller
                 $lineAlmost = $match['almost'];
             }
 
-            $score = 0;
-
             if ($lineComplete) {
-                $score = $answer->score;
                 $goodAnswers[] = $answer;
 
-                // Calculer l'ordre (premier, deuxième, troisième) AVANT d'ajouter la réponse
-                // On compte combien de joueurs ont déjà trouvé cette réponse (sans nous)
-                $roundScoreService = app(RoundScoreService::class);
-                $playersWhoFoundAnswer = $roundScoreService->countPlayersWhoFoundAnswer($round->id, $track->id, $answer->id, $user->id);
-                $order = $playersWhoFoundAnswer + 1; // +1 car on est le prochain
+                $recorded = $answerRecorder->record($round, $user, $track, $answer, $currentTime);
 
-                // Only apply bonuses if the base score is greater than 0
-                if ($answer->score > 0) {
-                    if ($order < 4) {
-                        $score += 0.5;
-                    }
-
-                    // Flamme - Bonus speed (18% of the room track duration)
-                    // Only apply speed bonus if the base score is not 0
-                    $actualSpeedBonus = false;
-                    if ($speedBonus) {
-                        $score += 0.5;
-                        $actualSpeedBonus = true;
-                    }
-                } else {
-                    // No bonuses for 0-point answers
-                    $actualSpeedBonus = false;
+                if ($recorded !== null) {
+                    $answers[] = $recorded;
                 }
-
-                // Vérifier atomiquement si cette réponse a déjà été trouvée
-                // recordTrackDetails retourne false si la réponse existe déjà
-                $wasNewAnswer = $roundScoreService->recordTrackDetails(
-                    $round->id,
-                    $user->id,
-                    $track->id,
-                    $currentTime,
-                    null, // position sera calculée à la fin du round
-                    $score,
-                    $answer->id // answer_id pour recoupements
-                );
-
-                // Si la réponse existait déjà, l'ajouter aux doublons et continuer
-                if (! $wasNewAnswer) {
-                    $duplicateAnswers[] = $answer;
-
-                    continue;
-                }
-
-                $answers[] = [
-                    'id' => $answer->id,
-                    'order' => $order,
-                    'speedBonus' => $actualSpeedBonus,
-                    'name' => $answer->type->name,
-                    'value' => $answer->value, // Include original value with parentheses for display
-                ];
-
-                // Utiliser Redis pour les scores en temps réel (plus performant)
-                // On ne crée plus de Score en DB pendant le round
-                $roundScoreService->addScore($round->id, $user->id, $score);
-
-                // Pour la compatibilité et les métriques, on peut encore créer un Score
-                // mais seulement si nécessaire (pour les métriques de performance)
-                // Pour l'instant, on stocke juste le total dans Redis
-                // Les métriques détaillées seront calculées depuis Redis si nécessaire
-
             } elseif ($lineAlmost) {
                 $almostAnswers = true;
             }
         }
 
+        $answerRecorder->announce($round, $user, $track, $answers, $currentTime, $trackAnswers->count());
+
         if (! empty($goodAnswers)) {
-            // Récupérer le score total depuis Redis
-            $roundScoreService = app(RoundScoreService::class);
-            $totalScore = $roundScoreService->getUserScore($round->id, $user->id);
-
-            // Compter toutes les réponses trouvées par l'utilisateur pour cette track (depuis Redis)
-            $totalUserAnswers = $roundScoreService->countFoundAnswersForUser($round->id, $user->id, $track->id);
-            $totalTrackAnswers = $trackAnswers->count();
             $message = $this->getMessage('good');
-
-            // Broadcast score to everyone (only if we have new answers)
-            if (! empty($answers)) {
-                broadcast(new NewScore([
-                    'room_id' => $round->room->id,
-                    'user_id' => $user->id,
-                    'track_id' => $track->id,
-                    'answers' => $answers,
-                    'total' => $totalScore,
-                    'time' => $currentTime,
-                ]));
-            }
-
-            // If user has found all the answers send the bubble to the player
-            if ($totalUserAnswers === $totalTrackAnswers) {
-                broadcast(new UserHasFoundAllTheAnswers($round->room, [
-                    'name' => $user->name,
-                    'id' => $user->id,
-                    'photo' => $user->photo,
-                    'time' => $currentTime,
-                ]));
-            }
-        } elseif (! empty($duplicateAnswers)) {
-            // Si toutes les réponses sont des doublons, informer l'utilisateur
-            // mais ne pas retourner un message "bad" car les réponses étaient correctes
-            $message = [
-                'type' => 'good',
-                'body' => __('You have already found these answers'),
-            ];
         } elseif ($almostAnswers) {
             $message = $this->getMessage('almost');
         } else {
@@ -286,6 +167,159 @@ class RoundController extends Controller
             'good_answers' => $goodAnswers,
             'message' => $message,
         ], 200);
+    }
+
+    /**
+     * Rounds with player levels: the assists of the player's level on the current track, those shown so far included.
+     */
+    public function assists(Request $request, Round $round, Track $track, RoundPlayerLevelService $levels): JsonResponse
+    {
+        if ($error = $this->playerLevelTrackError($round, $track)) {
+            return $error;
+        }
+
+        $user = $request->user();
+
+        return response()->json($levels->assists(
+            $round,
+            $user,
+            $track,
+            $this->serverElapsedTime($round),
+            $this->foundAnswerIds($round, $user, $track),
+        ));
+    }
+
+    /**
+     * Rounds with player levels: opens the multiple choice of one answer, for the levels that have one,
+     * while its first letters have not shown yet.
+     */
+    public function openChoices(Request $request, Round $round, Track $track, RoundPlayerLevelService $levels): JsonResponse
+    {
+        if ($error = $this->playerLevelTrackError($round, $track)) {
+            return $error;
+        }
+
+        $user = $request->user();
+
+        if (! $levels->playerLevel($round, $user)->hasChoices()) {
+            return response()->json(['error' => 'choices_unavailable'], 403);
+        }
+
+        $validated = $request->validate(['answer_id' => 'required|integer']);
+
+        $choices = $levels->openChoices($round, $user, $track, (int) $validated['answer_id'], $this->serverElapsedTime($round), $this->foundAnswerIds($round, $user, $track));
+
+        if ($choices === null) {
+            return response()->json(['error' => 'choices_unavailable'], 409);
+        }
+
+        return response()->json(['choices' => $choices]);
+    }
+
+    /**
+     * Rounds with player levels: one try per answer in the multiple choice.
+     */
+    public function choose(Request $request, Round $round, Track $track, RoundPlayerLevelService $levels, RoundAnswerRecorder $answerRecorder): JsonResponse
+    {
+        if ($error = $this->playerLevelTrackError($round, $track)) {
+            return $error;
+        }
+
+        $validated = $request->validate([
+            'answer_id' => 'required|integer',
+            'option' => 'required|string|max:255',
+            'currentTime' => 'required|numeric|min:0',
+        ]);
+
+        $user = $request->user();
+        $outcome = $levels->choose($round, $user, $track, (int) $validated['answer_id'], $validated['option']);
+
+        if ($outcome === 'invalid') {
+            return response()->json(['error' => 'choice_invalid'], 422);
+        }
+
+        if ($outcome === 'wrong') {
+            return response()->json(['good_answers' => [], 'message' => $this->getMessage('bad')]);
+        }
+
+        $trackAnswers = app(TrackAnswerCacheService::class)->answersForTrack($track);
+        $answer = $trackAnswers->firstWhere('id', (int) $validated['answer_id']);
+
+        if ($answer === null) {
+            return response()->json(['error' => 'choice_invalid'], 422);
+        }
+
+        $time = $this->effectiveAnswerTime($round, (float) $validated['currentTime']);
+        $recorded = $answerRecorder->record($round, $user, $track, $answer, $time, fromChoices: true);
+
+        $answerRecorder->announce($round, $user, $track, $recorded ? [$recorded] : [], $time, $trackAnswers->count());
+
+        return response()->json([
+            'good_answers' => [$answer],
+            'message' => $this->getMessage('good'),
+        ]);
+    }
+
+    private function playerLevelTrackError(Round $round, Track $track): ?JsonResponse
+    {
+        $this->ensureRoundParticipant($round);
+
+        if (! $round->has_player_levels) {
+            return response()->json(['error' => 'no_player_levels'], 404);
+        }
+
+        if ($round->finished_at || ! $this->isCurrentTrack($round, $track)) {
+            return response()->json(['error' => $round->finished_at ? 'round_ended' : 'track_mismatch'], 409);
+        }
+
+        if ($this->trackHasNotStartedYet($round)) {
+            return response()->json(['error' => 'track_not_started'], 409);
+        }
+
+        return null;
+    }
+
+    private function serverElapsedTime(Round $round): float
+    {
+        return $round->current_track_started_at
+            ? max(0.0, (float) $round->current_track_started_at->diffInSeconds(now()))
+            : 0.0;
+    }
+
+    /**
+     * With player levels, the hint comes on its own when the player's level gives it.
+     *
+     * @return array{type: string, body: string}
+     */
+    private function hintMessage(Round $round, Track $track): array
+    {
+        if ($round->has_player_levels) {
+            return ['type' => 'bad', 'body' => __('In this room, the hint shows up on its own when your level gives it')];
+        }
+
+        return $track->hint
+            ? ['type' => 'hint', 'body' => $track->hint]
+            : ['type' => 'bad', 'body' => __('No hint available')];
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function foundAnswerIds(Round $round, User $user, Track $track): array
+    {
+        $roundScoreService = app(RoundScoreService::class);
+        $foundAnswerIds = $roundScoreService->getFoundAnswerIds($round->id, $user->id, $track->id);
+
+        // Older rounds kept their answers in the database
+        if (empty($foundAnswerIds)) {
+            $foundAnswerIds = $user->scores()
+                ->where('round_id', $round->id)
+                ->where('track_id', $track->id)
+                ->pluck('answer_id')
+                ->toArray();
+        }
+
+        return array_map('intval', $foundAnswerIds);
     }
 
     private function ensureRoundParticipant(Round $round): void

@@ -21,6 +21,7 @@ use App\Services\RoomPresenceService;
 use App\Services\Rooms\OfficialRoomRegistry;
 use App\Services\Rooms\RoomContentService;
 use App\Services\Rooms\RoomLandingService;
+use App\Services\Rooms\RoomLeaderboardService;
 use App\Services\Rooms\RoomPageRankingsService;
 use App\Services\Rooms\RoomParticipationService;
 use App\Services\Rooms\RoomPublicStateService;
@@ -179,6 +180,7 @@ class RoomController extends Controller
                 'is_chat_active' => $room->is_chat_active,
                 'is_autostart' => $room->is_autostart,
                 'is_random' => $room->is_random,
+                'has_player_levels' => (bool) $room->has_player_levels,
                 // Only the room moderators edit it from this page (options form).
                 'password' => $room->moderators->contains('id', $request->user()?->id) ? $room->password : null,
                 'latest_messages' => $room->is_chat_active ? app(ChatMessagePresenter::class)->latestForRoom($room) : [],
@@ -288,6 +290,10 @@ class RoomController extends Controller
 
     public function updateOptions(Request $request, Room $room)
     {
+        if (! $request->user()->isRoomModerator($room)) {
+            abort(403);
+        }
+
         $request->validate([
             'password' => ['nullable'],
             'tracks_by_round' => ['required', 'integer', 'min:1', 'max:50'],
@@ -297,10 +303,16 @@ class RoomController extends Controller
             'is_chat_active' => ['required', 'boolean'],
             'is_autostart' => ['required', 'boolean'],
             'is_random' => ['required', 'boolean'],
+            'has_player_levels' => ['sometimes', 'boolean'],
             'color' => ['nullable'],
         ]);
 
-        $room->update($request->only('tracks_by_round', 'track_duration', 'pause_between_tracks', 'pause_between_rounds', 'is_chat_active', 'is_autostart', 'is_random', 'color'));
+        $room->update($request->only('tracks_by_round', 'track_duration', 'pause_between_tracks', 'pause_between_rounds', 'is_chat_active', 'is_autostart', 'is_random', 'has_player_levels', 'color'));
+
+        // The per-level rankings appear or go with the option
+        if ($room->wasChanged('has_player_levels')) {
+            app(RoomLeaderboardService::class)->forgetCache($room);
+        }
 
         // Administrator stuff
         if ($request->user()->isAdministrator()) {
@@ -416,6 +428,7 @@ class RoomController extends Controller
                             'is_playing' => $currentRound->is_playing,
                             'current_track_started_at' => $currentRound->current_track_started_at?->format('Y-m-d\TH:i:s.vP'),
                             'tracks' => $roundTracksOrdered,
+                            'has_player_levels' => (bool) $currentRound->has_player_levels,
                         ],
                         'track' => [
                             'id' => $track->id,
@@ -519,6 +532,7 @@ class RoomController extends Controller
                     'current' => 0,
                     'is_playing' => true,
                     'user_id' => $request->user()->id,
+                    'has_player_levels' => $room->has_player_levels,
                 ]);
 
                 // Invalidate rounds count cache

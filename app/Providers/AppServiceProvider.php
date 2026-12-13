@@ -49,6 +49,8 @@ class AppServiceProvider extends ServiceProvider
             TerminateCommand::class,
         ]);
 
+        // One instance per request (and per queued job): it remembers the player levels it already read.
+        $this->app->scoped(RoundPlayerLevelService::class);
     }
 
     /**

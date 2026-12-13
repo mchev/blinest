@@ -79,6 +79,7 @@ class StartRound implements ShouldQueue
                     'user_id' => $this->user ? $this->user->id : null,
                     'is_playing' => true,
                     'tracks' => $trackPicker->pick($this->room),
+                    'has_player_levels' => $this->room->has_player_levels,
                 ]);
 
                 // Invalidate rounds count cache

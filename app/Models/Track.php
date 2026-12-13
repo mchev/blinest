@@ -31,6 +31,14 @@ class Track extends Model
         return $this->hasMany(TrackAnswer::class)->orderBy('answer_type_id');
     }
 
+    /**
+     * The track's level shown in rooms with player levels (0 Easy to 3 Expert), null while it is unrated.
+     */
+    public function gameLevel(): ?int
+    {
+        return $this->dificulty === null ? null : max(0, min(3, (int) $this->dificulty));
+    }
+
     public static function answersCacheKey(int $trackId): string
     {
         return "track-{$trackId}-answers-v2";

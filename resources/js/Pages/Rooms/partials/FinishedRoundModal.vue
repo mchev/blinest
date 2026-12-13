@@ -4,6 +4,9 @@ import Modal from '@/Components/Modal.vue'
 import Card from '@/Components/Card.vue'
 import EloBadge from '@/Components/EloBadge.vue'
 import Podium from './Podium.vue'
+import { playerLevelLabel } from '@/composables/usePlayerLevel'
+import { serverTimeToLocal } from '@/serverClock'
+import RoomCountdown from './RoomCountdown.vue'
 
 const props = defineProps({
   round: Object,
@@ -20,7 +23,8 @@ const emit = defineEmits(['close'])
 
 const room = computed(() => props.room || props.round?.room)
 
-const countdown = ref(parseInt(room.value?.pause_between_rounds || 0))
+/** When the next game starts, on this device's clock: from the server when known, else the room's pause from now. */
+const nextGameAt = ref(null)
 const users_results = ref(null)
 const teams_results = ref(null)
 const activeTab = ref('players')
@@ -41,14 +45,9 @@ const visibleTab = computed(() => {
   return hasPlayers.value ? 'players' : 'teams'
 })
 
-watch(
-  () => props.round,
-  () => {
-    if (room.value) {
-      countdown.value = parseInt(room.value.pause_between_rounds || 0)
-    }
-  },
-)
+const scheduleNextGame = () => {
+  nextGameAt.value = serverTimeToLocal(props.round?.next_round_at) ?? Date.now() + (parseInt(room.value?.pause_between_rounds, 10) || 0) * 1000
+}
 
 watch(
   () => props.show,
@@ -57,7 +56,7 @@ watch(
       users_results.value = props.users_podium ?? users_results.value
       teams_results.value = props.teams_podium ?? teams_results.value
       activeTab.value = 'players'
-      startCountdown()
+      scheduleNextGame()
     }
   },
 )
@@ -81,18 +80,8 @@ watch(
 )
 
 onMounted(() => {
-  startCountdown()
+  scheduleNextGame()
 })
-
-const startCountdown = () => {
-  const interval = setInterval(() => {
-    if (countdown.value === 0) {
-      clearInterval(interval)
-    } else {
-      countdown.value--
-    }
-  }, 1000)
-}
 
 const close = () => {
   emit('close')
@@ -125,6 +114,9 @@ const close = () => {
               <span class="flex min-w-0 flex-grow items-center gap-2">
                 <span class="truncate font-medium">{{ result.user.name }}</span>
                 <EloBadge v-if="result.user.elo" :elo="result.user.elo" size="sm" variant="compact" />
+                <span v-if="playerLevelLabel(result.player_level)" class="shrink-0 whitespace-nowrap border border-brand-accent/40 bg-brand-accent/10 px-1.5 py-0.5 text-[9px] font-bold uppercase text-brand-accent" :title="__('Player level')">
+                  {{ __(playerLevelLabel(result.player_level)) }}
+                </span>
               </span>
               <span class="shrink-0 whitespace-nowrap font-semibold"
                 >{{ result.total }}<sup class="ml-1 text-xs">{{ __('PTS') }}</sup></span
@@ -155,11 +147,7 @@ const close = () => {
       <template #footer>
         <div class="flex w-full flex-col gap-3 sm:flex-row sm:items-center sm:gap-6">
           <div class="flex min-w-0 flex-grow flex-col">
-            <div v-if="room && room.is_autostart" class="relative flex h-6 w-full min-w-0 items-center overflow-hidden bg-brand-midnight">
-              <div class="flex h-6 items-center justify-center bg-brand-accent/80 text-white transition-all duration-1000 ease-linear" :style="'width:' + (countdown / parseInt(room.pause_between_rounds || 1)) * 100 + '%'">
-                <span class="absolute bottom-0 left-0 right-0 top-0 flex items-center justify-center text-xs text-white sm:text-sm">{{ __('Next game in') }} {{ countdown }}</span>
-              </div>
-            </div>
+            <RoomCountdown v-if="room && room.is_autostart" :target-ms="nextGameAt" :message="__('Next game')" :final-message="__('Get ready…')" :waiting-message="__('The next game is starting…')" />
           </div>
           <div class="flex shrink-0 items-center justify-end">
             <button type="button" class="btn-secondary" @click="close">{{ __('Close') }}</button>

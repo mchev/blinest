@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * Adds a finished round to each played track's find statistics and refreshes the automatic difficulty.
  *
- * A player "finds" a track when they gave at least one good answer on it. Only players with a standing
+ * A player "finds" a track when they gave at least one good answer on it without assist. Only players with a standing
  * (at least one good answer in the round) are counted, so the find rate is relative to active players.
  */
 class RecordRoundTrackStats implements ShouldQueue
@@ -50,7 +50,7 @@ class RecordRoundTrackStats implements ShouldQueue
         $finds = array_fill_keys($playedTrackIds, 0);
 
         foreach ($standings as $history) {
-            $foundTrackIds = array_unique(array_map('intval', array_column(json_decode((string) $history, true) ?: [], 'track_id')));
+            $foundTrackIds = $this->trackIdsFoundAlone(json_decode((string) $history, true) ?: []);
 
             foreach ($foundTrackIds as $trackId) {
                 if (isset($finds[$trackId])) {
@@ -60,6 +60,23 @@ class RecordRoundTrackStats implements ShouldQueue
         }
 
         $this->persist($finds, $players);
+    }
+
+    /**
+     * Tracks the player gave a good answer on without any assist. The history also lists the tracks
+     * merely listened to (no answer), and answers found after an assist (rounds with player levels).
+     *
+     * @param  list<array<string, mixed>>  $history
+     * @return list<int>
+     */
+    private function trackIdsFoundAlone(array $history): array
+    {
+        return collect($history)
+            ->filter(fn ($entry) => is_array($entry) && isset($entry['track_id'], $entry['answer_id']) && empty($entry['aided']))
+            ->map(fn (array $entry) => (int) $entry['track_id'])
+            ->unique()
+            ->values()
+            ->all();
     }
 
     /**

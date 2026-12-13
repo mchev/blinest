@@ -24,6 +24,7 @@ const form = useForm({
   is_chat_active: props.room.is_chat_active,
   is_autostart: props.room.is_autostart,
   is_random: props.room.is_random,
+  has_player_levels: Boolean(props.room.has_player_levels),
   color: props.room.color,
   has_password: props.room.password ? true : false,
   password: props.room.password,
@@ -121,7 +122,12 @@ const update = () => {
         <CheckboxInput v-model="form.is_random" :error="form.errors.is_random" :label="__('Random')" class="rounded-lg bg-neutral-700/50 p-3 transition-colors duration-200 hover:bg-neutral-700" />
         <CheckboxInput v-model="form.is_autostart" :error="form.errors.is_autostart" :label="__('Autostart')" class="rounded-lg bg-neutral-700/50 p-3 transition-colors duration-200 hover:bg-neutral-700" />
         <CheckboxInput v-model="form.has_password" :label="__('Password')" class="rounded-lg bg-neutral-700/50 p-3 transition-colors duration-200 hover:bg-neutral-700" />
+        <CheckboxInput v-model="form.has_player_levels" :error="form.errors.has_player_levels" :label="__('Player levels')" class="rounded-lg bg-neutral-700/50 p-3 transition-colors duration-200 hover:bg-neutral-700" />
       </div>
+
+      <p v-if="form.has_player_levels" class="mt-3 text-sm text-neutral-400">
+        {{ __('Each player chooses a level that sets their assists (hint, first letters, multiple choice). An answer found without help scores in full. Applies from the next round.') }}
+      </p>
 
       <div class="mt-4" v-show="form.has_password">
         <TextInput v-model="form.password" :error="form.errors.password" type="password" autocomplete="new-password" :label="__('Password')" class="rounded-lg bg-neutral-700/50" />

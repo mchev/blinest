@@ -244,8 +244,8 @@ onUnmounted(() => {
     <div class="overflow-y-auto pr-2" :class="compact ? 'room-playlist-scroll--compact min-h-0 flex-1' : 'h-64 md:h-80 2xl:h-96'" style="scrollbar-width: thin; scrollbar-color: rgb(0 173 181 / 0.5) rgb(26 26 46 / 0.5)" role="list" aria-label="Played tracks">
       <component :is="compact ? 'ul' : TransitionGroup" :name="compact ? undefined : 'flip-list'" tag="ul" :class="compact ? 'space-y-1.5' : 'space-y-3'">
         <template v-for="(track, index) in tracks" :key="track.id">
-          <AnswerCardMobile :track="track" :found="foundByTrack[track.id] ?? {}" :number="trackNumber(track)" :show-result="Boolean(user)" :user="user" :room-id="roomId" :is-latest="index === 0" :is-fresh="freshTrackIds.has(track.id)" class="md:hidden" />
-          <AnswerCardDesktop :track="track" :found="foundByTrack[track.id] ?? {}" :number="trackNumber(track)" :show-result="Boolean(user)" :user="user" :room-id="roomId" :is-latest="index === 0" :is-fresh="freshTrackIds.has(track.id)" class="hidden md:flex" />
+          <AnswerCardMobile :track="track" :show-level="Boolean(round?.has_player_levels)" :found="foundByTrack[track.id] ?? {}" :number="trackNumber(track)" :show-result="Boolean(user)" :user="user" :room-id="roomId" :is-latest="index === 0" :is-fresh="freshTrackIds.has(track.id)" class="md:hidden" />
+          <AnswerCardDesktop :track="track" :show-level="Boolean(round?.has_player_levels)" :found="foundByTrack[track.id] ?? {}" :number="trackNumber(track)" :show-result="Boolean(user)" :user="user" :room-id="roomId" :is-latest="index === 0" :is-fresh="freshTrackIds.has(track.id)" class="hidden md:flex" />
         </template>
 
         <li v-if="tracks.length === 0" class="room-playlist-empty" role="listitem">

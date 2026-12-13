@@ -19,6 +19,7 @@ import SendSuggestionModal from './partials/SendSuggestionModal.vue'
 import RoomSeoPanel from './partials/RoomSeoPanel.vue'
 import RoomRankings from './partials/RoomRankings.vue'
 import PublisherSlot from '@/Components/PublisherSlot.vue'
+import Tooltip from '@/Components/Tooltip.vue'
 import { useAdsDisabled } from '@/composables/useAdsDisabled'
 import { syncServerClock } from '@/serverClock'
 
@@ -404,17 +405,21 @@ const fetchRoundScores = async (roundId) => {
 
     <div v-if="joined" class="room-show-root h-full min-w-0 overflow-x-hidden md:flex">
       <div class="room-show-scroll relative min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-4 md:px-12 md:py-8" scroll-region>
-        <article class="room-show-header flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between md:mb-6 md:gap-3">
-          <div class="flex min-w-0 items-center gap-2 sm:gap-3">
+        <article class="room-show-header">
+          <div class="room-show-header__title">
             <h1 class="retro-title retro-title--white min-w-0 truncate text-xl sm:text-2xl">{{ room.name }}</h1>
-            <span v-if="user" class="flex shrink-0 items-center gap-1.5 text-xs font-medium text-white/60 sm:text-sm" :class="{ 'text-brand-secondary': connectionState === 'reconnecting' }">
-              <span class="h-2 w-2 shrink-0 rounded-full" :class="connectionState === 'connected' ? 'bg-brand-accent' : 'animate-pulse bg-brand-secondary'"></span>
-              {{ connectionState === 'connected' ? __('Connected') : __('Reconnecting…') }}
+            <Tooltip v-if="user && connectionState === 'connected'" :text="__('Connected')">
+              <span class="room-connection room-connection--connected">
+                <span class="room-connection__dot" aria-hidden="true"></span>
+                <span class="sr-only">{{ __('Connected') }}</span>
+              </span>
+            </Tooltip>
+            <span v-else-if="user" class="room-connection room-connection--reconnecting" role="status">
+              <span class="room-connection__dot" aria-hidden="true"></span>
+              {{ __('Reconnecting…') }}
             </span>
           </div>
-          <div class="w-full min-w-0 sm:w-auto">
-            <RoomActions :room="room" :channel="channel" :round="round" @displayChat="onDisplayChat" />
-          </div>
+          <RoomActions :room="room" :channel="channel" :round="round" @displayChat="onDisplayChat" />
         </article>
 
         <Tip class="mb-6 border border-brand-secondary/30 bg-brand-secondary/10 text-white/80" v-if="!room.is_autostart && (!round || !round.is_playing) && !room.is_playing">

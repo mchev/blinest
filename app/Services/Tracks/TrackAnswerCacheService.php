@@ -39,6 +39,7 @@ class TrackAnswerCacheService
             'artwork_url' => $track->artwork_url,
             'album_name' => null,
             'hint' => $track->hint,
+            'level' => $track->gameLevel(),
             'upvotes' => $track->upvotes,
             'downvotes' => $track->downvotes,
             'user_voted_up' => $user?->hasUpvoted($track) ?? false,

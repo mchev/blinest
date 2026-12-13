@@ -54,6 +54,36 @@ class RoundScoreService
     /**
      * Récupère le score total d'un joueur pour un round
      */
+    /**
+     * Raw score of a round with player levels: no rule multiplier, answers found without assist only.
+     * It ranks the round for the ELO and the room rankings.
+     */
+    public function addRawScore(int $roundId, int $userId, float $score): void
+    {
+        $key = $this->rawPodiumKey($roundId);
+        Redis::zincrby($key, $score, $userId);
+        Redis::expire($key, self::REDIS_TTL);
+    }
+
+    /**
+     * @return array<int, float> user id => raw score
+     */
+    public function getAllRawScores(int $roundId): array
+    {
+        $scores = [];
+
+        foreach (Redis::zrevrange($this->rawPodiumKey($roundId), 0, -1, 'WITHSCORES') ?: [] as $userId => $score) {
+            $scores[(int) $userId] = (float) $score;
+        }
+
+        return $scores;
+    }
+
+    private function rawPodiumKey(int $roundId): string
+    {
+        return "round:{$roundId}:raw_podium";
+    }
+
     public function getUserScore(int $roundId, int $userId): float
     {
         $key = "round:{$roundId}:scores:{$userId}";
@@ -86,7 +116,11 @@ class RoundScoreService
      *
      * @return bool true si la réponse a été ajoutée (nouvelle), false si elle existait déjà
      */
-    public function recordTrackDetails(int $roundId, int $userId, int $trackId, ?float $responseTime = null, ?int $position = null, ?float $score = null, ?int $answerId = null): bool
+    /**
+     * @param  float|null  $rawScore  Rounds with player levels: the answer's raw score
+     * @param  bool  $aided  Rounds with player levels: found after an assist was shown (left out of the track find rate)
+     */
+    public function recordTrackDetails(int $roundId, int $userId, int $trackId, ?float $responseTime = null, ?int $position = null, ?float $score = null, ?int $answerId = null, ?float $rawScore = null, bool $aided = false): bool
     {
         $this->trackPlayer($roundId, $userId);
 
@@ -141,6 +175,14 @@ class RoundScoreService
             'position' => $position,
             'score' => $score,
         ];
+
+        if ($rawScore !== null) {
+            $trackData['raw_score'] = $rawScore;
+        }
+
+        if ($aided) {
+            $trackData['aided'] = true;
+        }
 
         if ($existingIndex !== false) {
             // Mettre à jour les données existantes (merge)
@@ -343,6 +385,7 @@ class RoundScoreService
     {
         $keys = [
             "round:{$roundId}:podium",
+            $this->rawPodiumKey($roundId),
             $this->playersKey($roundId),
         ];
 
