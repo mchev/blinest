@@ -10,7 +10,7 @@ import { useTranslate } from '@/composables/useTranslate'
  * Help page of the player levels. Times, shares of points and option count come from the server's configuration.
  */
 const props = defineProps({
-  /** One per level: { value, choices, hint_at, artist_letter_at, title_letter_at } (shares of the track) */
+  /** One per level: { value, choices, hint_at, main_letter_at, second_letter_at } (shares of the track) */
   levels: {
     type: Array,
     required: true,
@@ -45,7 +45,7 @@ const choicesPenalty = computed(() => formatPercent(props.points.choices, true))
 const LEVEL_DETAILS = {
   0: { tone: 'emerald', audience: 'To discover a playlist, or to play with family and friends.' },
   1: { tone: 'sky', audience: 'The classic blind test, with a little help when you are stuck.' },
-  2: { tone: 'amber', audience: 'You know your classics: help comes late, and the letters only for the artist.' },
+  2: { tone: 'amber', audience: 'You know your classics: help comes late, and the letters only for the main answer.' },
   3: { tone: 'rose', audience: 'No safety net: every answer you find scores in full.' },
 }
 
@@ -55,8 +55,8 @@ const levelCards = computed(() =>
     const meta = PLAYER_LEVELS.find((item) => item.value === level.value)
     const markers = [
       { kind: 'hint', at: level.hint_at, symbol: '?', label: 'Hint' },
-      { kind: 'artist', at: level.artist_letter_at, symbol: 'A', label: 'First letters of the artist' },
-      { kind: 'title', at: level.title_letter_at, symbol: 'T', label: 'First letters of the title' },
+      { kind: 'main', at: level.main_letter_at, symbol: '1', label: 'First letters of the main answer' },
+      { kind: 'second', at: level.second_letter_at, symbol: '2', label: 'First letters of the second answer' },
     ]
       .filter((marker) => marker.at !== null && marker.at !== undefined)
       .sort((first, second) => first.at - second.at)
@@ -195,6 +195,10 @@ const faqs = computed(() => [
       <!-- The assists -->
       <section id="assists" class="scroll-mt-24 space-y-4">
         <h2 class="text-2xl font-bold text-white">{{ __('The assists') }}</h2>
+        <div class="rounded-2xl border border-brand-accent/30 bg-brand-accent/10 p-5">
+          <h3 class="font-bold text-white">{{ __('Which answers get them?') }}</h3>
+          <p class="mt-2 text-sm text-neutral-300">{{ __('The room chooses a main answer and, if it wants, a second one: by default the artist then the title, but a Disney room may prefer the movie then the character. First letters and the multiple choice only concern these answers; the main one gets its letters first. The other answers are found without letters, but the hint still counts for them.') }}</p>
+        </div>
 
         <div class="grid gap-4 lg:grid-cols-3">
           <article class="flex flex-col rounded-2xl border border-slate-700 bg-gradient-to-br from-slate-800 to-slate-900 p-5">

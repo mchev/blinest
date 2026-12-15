@@ -46,6 +46,7 @@ class Room extends Model
         'is_random' => 'boolean',
         'is_featured' => 'boolean',
         'has_player_levels' => 'boolean',
+        'player_level_answer_types' => 'array',
     ];
 
     protected $fillable = [
@@ -65,6 +66,7 @@ class Room extends Model
         'pause_between_rounds',
         'discord_webhook_url',
         'has_player_levels',
+        'player_level_answer_types',
     ];
 
     public function getRouteKeyName()

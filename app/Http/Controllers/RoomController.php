@@ -15,6 +15,7 @@ use App\Notifications\NewRoomAlert;
 use App\Rules\Reserved;
 use App\Seo\RoomHead;
 use App\Seo\SeoLandingHtml;
+use App\Services\AssistedAnswerTypes;
 use App\Services\Auth\GuestAuthService;
 use App\Services\Chat\ChatMessagePresenter;
 use App\Services\RoomPresenceService;
@@ -288,6 +289,28 @@ class RoomController extends Controller
         return Redirect::back()->with('success', __('Room updated'));
     }
 
+    /**
+     * Room options form (player levels): the answer types the room's tracks have, and those that get the assists.
+     */
+    public function playerLevelAnswerTypes(Request $request, Room $room, AssistedAnswerTypes $assistedTypes): JsonResponse
+    {
+        abort_unless($request->user()->isRoomModerator($room), 403);
+
+        $selected = $assistedTypes->resolve($room->player_level_answer_types);
+        $available = collect($assistedTypes->availableInRoom($room));
+
+        foreach ($selected as $typeId) {
+            if (! $available->contains('id', $typeId)) {
+                $available->push(['id' => $typeId, 'name' => (string) $assistedTypes->name($typeId), 'tracks' => 0]);
+            }
+        }
+
+        return response()->json([
+            'available' => $available->values()->all(),
+            'selected' => $selected,
+        ]);
+    }
+
     public function updateOptions(Request $request, Room $room)
     {
         if (! $request->user()->isRoomModerator($room)) {
@@ -304,10 +327,17 @@ class RoomController extends Controller
             'is_autostart' => ['required', 'boolean'],
             'is_random' => ['required', 'boolean'],
             'has_player_levels' => ['sometimes', 'boolean'],
+            // Main answer type first; absent or null keeps the room's choice.
+            'player_level_answer_types' => ['sometimes', 'nullable', 'array', 'min:1', 'max:'.AssistedAnswerTypes::MAX],
+            'player_level_answer_types.*' => ['integer', 'distinct', 'exists:answer_types,id'],
             'color' => ['nullable'],
         ]);
 
         $room->update($request->only('tracks_by_round', 'track_duration', 'pause_between_tracks', 'pause_between_rounds', 'is_chat_active', 'is_autostart', 'is_random', 'has_player_levels', 'color'));
+
+        if ($request->filled('player_level_answer_types')) {
+            $room->update(['player_level_answer_types' => array_map('intval', array_values($request->input('player_level_answer_types')))]);
+        }
 
         // The per-level rankings appear or go with the option
         if ($room->wasChanged('has_player_levels')) {
@@ -533,6 +563,7 @@ class RoomController extends Controller
                     'is_playing' => true,
                     'user_id' => $request->user()->id,
                     'has_player_levels' => $room->has_player_levels,
+                    'player_level_answer_types' => $room->player_level_answer_types,
                 ]);
 
                 // Invalidate rounds count cache

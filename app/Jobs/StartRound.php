@@ -80,6 +80,7 @@ class StartRound implements ShouldQueue
                     'is_playing' => true,
                     'tracks' => $trackPicker->pick($this->room),
                     'has_player_levels' => $this->room->has_player_levels,
+                    'player_level_answer_types' => $this->room->player_level_answer_types,
                 ]);
 
                 // Invalidate rounds count cache

@@ -3,9 +3,11 @@
 namespace App\Providers;
 
 use App\Models\User;
+use App\Services\AssistedAnswerTypes;
 use App\Services\Chat\BannedUserMessageCleanupService;
 use App\Services\Donations\DonationGoalService;
 use App\Services\Donations\DonorPerkService;
+use App\Services\RoundPlayerLevelService;
 use App\Support\ClientIp;
 use Carbon\Carbon;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -51,6 +53,7 @@ class AppServiceProvider extends ServiceProvider
 
         // One instance per request (and per queued job): it remembers the player levels it already read.
         $this->app->scoped(RoundPlayerLevelService::class);
+        $this->app->scoped(AssistedAnswerTypes::class);
     }
 
     /**

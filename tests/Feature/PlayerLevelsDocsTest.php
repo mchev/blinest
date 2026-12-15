@@ -26,7 +26,7 @@ class PlayerLevelsDocsTest extends TestCase
                 ->where('levels.0.choices', true)
                 ->where('levels.2.hint_at', 0.4)
                 ->where('levels.3.hint_at', null)
-                ->where('levels.3.artist_letter_at', null)
+                ->where('levels.2.second_letter_at', null)
                 ->where('points.choices', 0.6)
                 ->where('choicesCount', 3));
     }

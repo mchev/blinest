@@ -17,15 +17,17 @@ return [
 
     /*
     | Assists of each level (keys: PlayerLevel::key()). null: the level does not get that assist.
-    | choices: the player may open a multiple choice on each answer. Each answer gets its first
-    | letters or the multiple choice, never both: it opens only before the answer's letters show,
-    | and once open they no longer show.
+    | main_letter / second_letter: the first letters of the room's main and second assisted answers
+    | (artist then title unless the room chose others, see AssistedAnswerTypes).
+    | choices: the player may open a multiple choice on each assisted answer. Each answer gets its
+    | first letters or the multiple choice, never both: it opens only before the answer's letters
+    | show, and once open they no longer show.
     */
     'levels' => [
-        'easy' => ['choices' => true, 'hint_at' => 0.25, 'artist_letter_at' => 1 / 3, 'title_letter_at' => 2 / 3],
-        'medium' => ['choices' => false, 'hint_at' => 0.25, 'artist_letter_at' => 1 / 3, 'title_letter_at' => 2 / 3],
-        'hard' => ['choices' => false, 'hint_at' => 0.5, 'artist_letter_at' => 2 / 3, 'title_letter_at' => null],
-        'expert' => ['choices' => false, 'hint_at' => null, 'artist_letter_at' => null, 'title_letter_at' => null],
+        'easy' => ['choices' => true, 'hint_at' => 0.25, 'main_letter_at' => 1 / 3, 'second_letter_at' => 2 / 3],
+        'medium' => ['choices' => false, 'hint_at' => 0.25, 'main_letter_at' => 1 / 3, 'second_letter_at' => 2 / 3],
+        'hard' => ['choices' => false, 'hint_at' => 0.5, 'main_letter_at' => 2 / 3, 'second_letter_at' => null],
+        'expert' => ['choices' => false, 'hint_at' => null, 'main_letter_at' => null, 'second_letter_at' => null],
     ],
 
     /*

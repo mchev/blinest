@@ -40,6 +40,9 @@ Route::middleware(['auth', 'logout.banned', 'not.guest'])->group(function () {
     Route::put('rooms/{room}/options', [RoomController::class, 'updateOptions'])
         ->name('rooms.options');
 
+    Route::get('rooms/{room}/player-level-answer-types', [RoomController::class, 'playerLevelAnswerTypes'])
+        ->name('rooms.player-level-answer-types');
+
     Route::post('rooms/{room}/playlists/attach', [RoomPlaylistController::class, 'attach'])
         ->name('rooms.playlists.attach');
 

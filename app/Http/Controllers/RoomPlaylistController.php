@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Room;
+use App\Services\AssistedAnswerTypes;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
@@ -19,6 +20,7 @@ class RoomPlaylistController extends Controller
 
             // Invalidate tracks_count cache
             Cache::forget("room_{$room->id}_tracks_count");
+            AssistedAnswerTypes::forgetRoom($room->id);
 
             return redirect()->back();
         }
@@ -36,6 +38,7 @@ class RoomPlaylistController extends Controller
 
             // Invalidate tracks_count cache
             Cache::forget("room_{$room->id}_tracks_count");
+            AssistedAnswerTypes::forgetRoom($room->id);
 
             return redirect()->back();
         }

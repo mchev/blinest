@@ -23,9 +23,9 @@ class PlayerLevelsController extends Controller
             'levels' => collect(PlayerLevel::cases())->map(fn (PlayerLevel $level) => [
                 'value' => $level->value,
                 'choices' => $level->hasChoices(),
-                'hint_at' => config("player_levels.levels.{$level->key()}.hint_at"),
-                'artist_letter_at' => config("player_levels.levels.{$level->key()}.artist_letter_at"),
-                'title_letter_at' => config("player_levels.levels.{$level->key()}.title_letter_at"),
+                'hint_at' => $level->assistAt('hint'),
+                'main_letter_at' => $level->assistAt('main_letter'),
+                'second_letter_at' => $level->assistAt('second_letter'),
             ])->all(),
             'points' => config('player_levels.points'),
             'choicesCount' => (int) config('player_levels.choices.count'),

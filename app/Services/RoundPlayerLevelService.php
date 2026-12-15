@@ -8,6 +8,7 @@ use App\Models\Round;
 use App\Models\Track;
 use App\Models\TrackAnswer;
 use App\Models\User;
+use App\Services\Answers\AnswerMatcher;
 use App\Services\Tracks\TrackAnswerCacheService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -16,6 +17,7 @@ use Illuminate\Support\Facades\Redis;
 /**
  * Player levels in a round: the level each player plays with, the assists it gives them
  * (hint, first letters, multiple choice) and how each answer was found.
+ * First letters and multiple choice only go to the answer types the room chose (AssistedAnswerTypes).
  *
  * Assists never reach the browser before their time: they are computed from the server clock.
  * One instance per request (see AppServiceProvider): a player's level is read from Redis once.
@@ -24,14 +26,20 @@ class RoundPlayerLevelService
 {
     private const REDIS_TTL = 3600;
 
-    private const ARTIST_TYPE = 'Artist';
-
-    private const TITLE_TYPE = 'Title';
+    /** The letter assists, in the order of the room's assisted answer types (main one first). */
+    private const LETTER_KINDS = ['main_letter', 'second_letter'];
 
     /** @var array<string, PlayerLevel> levels already read in this request, by "round:user" */
     private array $levels = [];
 
-    public function __construct(private TrackAnswerCacheService $trackAnswers) {}
+    /** @var array<string, Collection<int, TrackAnswer>> assisted answers already read in this request, by "round:track" */
+    private array $guessable = [];
+
+    public function __construct(
+        private TrackAnswerCacheService $trackAnswers,
+        private AssistedAnswerTypes $assistedTypes,
+        private AnswerMatcher $answerMatcher,
+    ) {}
 
     /**
      * The level is locked for the whole round at the player's first action in it:
@@ -64,10 +72,10 @@ class RoundPlayerLevelService
             return AnswerMode::Choices;
         }
 
-        $schedule = $this->schedule($this->playerLevel($round, $user), $track, (int) $round->room->track_duration);
+        $schedule = $this->schedule($this->playerLevel($round, $user), $round, $track);
 
         foreach ($schedule as $step) {
-            if ($step['at'] <= $time && ($step['kind'] === 'hint' || $this->letterType($step['kind']) === $answer->type?->name)) {
+            if ($step['at'] <= $time && ($step['kind'] === 'hint' || ($step['type_id'] ?? null) === (int) $answer->answer_type_id)) {
                 return AnswerMode::Assisted;
             }
         }
@@ -80,17 +88,17 @@ class RoundPlayerLevelService
      * The elapsed time is returned so the browser times its next requests on the server clock.
      *
      * @param  list<int>  $foundAnswerIds
-     * @return array{level: int, elapsed: float, schedule: list<array{kind: string, at: float}>, hint: string|null, letters: list<array{answer_id: int, mask: string}>, choosable: list<int>, choices: list<array<string, mixed>>|null, points: array<string, float>}
+     * @return array{level: int, elapsed: float, types: list<string>, schedule: list<array{kind: string, at: float, type_id?: int, type?: string|null}>, hint: string|null, letters: list<array{answer_id: int, mask: string}>, choosable: list<int>, choices: list<array<string, mixed>>|null, points: array<string, float>}
      */
     public function assists(Round $round, User $user, Track $track, float $elapsed, array $foundAnswerIds): array
     {
         $level = $this->playerLevel($round, $user);
-        $schedule = $this->schedule($level, $track, (int) $round->room->track_duration);
-        $shownTypes = $this->shownLetterTypes($schedule, $elapsed);
+        $schedule = $this->schedule($level, $round, $track);
+        $shownTypeIds = $this->shownLetterTypeIds($schedule, $elapsed);
         $openedIds = $this->openedChoiceIds($round->id, $user->id, $track->id);
 
-        $letters = $this->remainingAnswers($track, $foundAnswerIds)
-            ->filter(fn (TrackAnswer $answer) => in_array($answer->type?->name, $shownTypes, true)
+        $letters = $this->remainingAnswers($round, $track, $foundAnswerIds)
+            ->filter(fn (TrackAnswer $answer) => in_array((int) $answer->answer_type_id, $shownTypeIds, true)
                 && ! in_array($answer->id, $openedIds, true))
             ->map(fn (TrackAnswer $answer) => ['answer_id' => $answer->id, 'mask' => $this->firstLetters((string) $answer->value)])
             ->values()
@@ -101,6 +109,7 @@ class RoundPlayerLevelService
         return [
             'level' => $level->value,
             'elapsed' => round($elapsed, 2),
+            'types' => array_map(fn (int $typeId) => (string) $this->assistedTypes->name($typeId), $this->assistedTypes->forRound($round)),
             'schedule' => $schedule,
             'hint' => $hintStep !== null && $hintStep['at'] <= $elapsed ? $track->hint : null,
             'letters' => $letters,
@@ -199,46 +208,46 @@ class RoundPlayerLevelService
 
     /**
      * When each assist of the level shows, in seconds after the start of the track.
-     * The hint only exists on tracks that have one.
+     * The hint only exists on tracks that have one; first letters only for the room's assisted answer types
+     * the track has an answer of.
      *
-     * @return list<array{kind: string, at: float}>
+     * @return list<array{kind: string, at: float, type_id?: int, type?: string|null}>
      */
-    private function schedule(PlayerLevel $level, Track $track, int $duration): array
+    private function schedule(PlayerLevel $level, Round $round, Track $track): array
     {
-        return collect(['hint', 'artist_letter', 'title_letter'])
-            ->reject(fn (string $kind) => $kind === 'hint' && ! $track->hint)
-            ->map(fn (string $kind) => ['kind' => $kind, 'at' => $level->assistAt($kind)])
+        $duration = (int) $round->room->track_duration;
+        $assistedTypeIds = $this->assistedTypes->forRound($round);
+        $trackTypeIds = $this->guessableAnswers($round, $track)->map(fn (TrackAnswer $answer) => (int) $answer->answer_type_id)->all();
+
+        $steps = $track->hint ? [['kind' => 'hint', 'at' => $level->assistAt('hint')]] : [];
+
+        foreach (self::LETTER_KINDS as $index => $kind) {
+            $typeId = $assistedTypeIds[$index] ?? null;
+
+            if ($typeId !== null && in_array($typeId, $trackTypeIds, true)) {
+                $steps[] = ['kind' => $kind, 'at' => $level->assistAt($kind), 'type_id' => $typeId, 'type' => $this->assistedTypes->name($typeId)];
+            }
+        }
+
+        return collect($steps)
             ->reject(fn (array $step) => $step['at'] === null)
-            ->map(fn (array $step) => ['kind' => $step['kind'], 'at' => round($step['at'] * $duration, 2)])
+            ->map(fn (array $step) => [...$step, 'at' => round($step['at'] * $duration, 2)])
             ->sortBy('at')
             ->values()
             ->all();
     }
 
     /**
-     * The answer type whose first letters an assist shows, null for the hint.
-     */
-    private function letterType(string $kind): ?string
-    {
-        return match ($kind) {
-            'artist_letter' => self::ARTIST_TYPE,
-            'title_letter' => self::TITLE_TYPE,
-            default => null,
-        };
-    }
-
-    /**
      * Answer types whose first letters have shown by this time.
      *
-     * @param  list<array{kind: string, at: float}>  $schedule
-     * @return list<string>
+     * @param  list<array{kind: string, at: float, type_id?: int}>  $schedule
+     * @return list<int>
      */
-    private function shownLetterTypes(array $schedule, float $elapsed): array
+    private function shownLetterTypeIds(array $schedule, float $elapsed): array
     {
         return collect($schedule)
-            ->filter(fn (array $step) => $step['at'] <= $elapsed)
-            ->map(fn (array $step) => $this->letterType($step['kind']))
-            ->filter()
+            ->filter(fn (array $step) => $step['at'] <= $elapsed && isset($step['type_id']))
+            ->map(fn (array $step) => $step['type_id'])
             ->values()
             ->all();
     }
@@ -259,11 +268,11 @@ class RoundPlayerLevelService
             return collect();
         }
 
-        $shownTypes = $this->shownLetterTypes($this->schedule($level, $track, (int) $round->room->track_duration), $elapsed);
+        $shownTypeIds = $this->shownLetterTypeIds($this->schedule($level, $round, $track), $elapsed);
         $triedIds = $this->triedAnswerIds($round->id, $user->id, $track->id);
 
-        return $this->remainingAnswers($track, $foundAnswerIds)
-            ->reject(fn (TrackAnswer $answer) => in_array($answer->type?->name, $shownTypes, true)
+        return $this->remainingAnswers($round, $track, $foundAnswerIds)
+            ->reject(fn (TrackAnswer $answer) => in_array((int) $answer->answer_type_id, $shownTypeIds, true)
                 || in_array($answer->id, $openedIds, true)
                 || in_array($answer->id, $triedIds, true)
                 || count($this->decoyPool($round, $track, $answer)) < $this->optionsCount() - 1)
@@ -274,9 +283,9 @@ class RoundPlayerLevelService
      * @param  list<int>  $foundAnswerIds
      * @return Collection<int, TrackAnswer>
      */
-    private function remainingAnswers(Track $track, array $foundAnswerIds): Collection
+    private function remainingAnswers(Round $round, Track $track, array $foundAnswerIds): Collection
     {
-        return $this->guessableAnswers($track)
+        return $this->guessableAnswers($round, $track)
             ->reject(fn (TrackAnswer $answer) => in_array($answer->id, $foundAnswerIds, true))
             ->values();
     }
@@ -295,15 +304,15 @@ class RoundPlayerLevelService
     }
 
     /**
-     * Artist and title answers worth points: the only ones every track has.
+     * The track's answers that may get an assist: worth points, and of an answer type the room chose.
      *
      * @return Collection<int, TrackAnswer>
      */
-    private function guessableAnswers(Track $track): Collection
+    private function guessableAnswers(Round $round, Track $track): Collection
     {
-        return $this->trackAnswers->answersForTrack($track)
+        return $this->guessable["{$round->id}:{$track->id}"] ??= $this->trackAnswers->answersForTrack($track)
             ->filter(fn (TrackAnswer $answer) => (float) $answer->score > 0
-                && in_array($answer->type?->name, [self::ARTIST_TYPE, self::TITLE_TYPE], true))
+                && in_array((int) $answer->answer_type_id, $this->assistedTypes->forRound($round), true))
             ->values();
     }
 
@@ -345,12 +354,16 @@ class RoundPlayerLevelService
      * Tracks already played in the round are left out: their answers are on screen, so they would be easy to rule out.
      * The same for every player of the round, so it is read from the database once per track and answer kind.
      *
+     * A movie found on several tracks, or written several ways ("Le Roi Lion", "le roi lion (1994)"), is one option:
+     * values are told apart as the answer check reads them. An option the check would accept for this answer
+     * (one of its aliases, a typo away from it) is no wrong option, so it is left out.
+     *
      * @return list<string>
      */
     private function decoyPool(Round $round, Track $track, TrackAnswer $answer): array
     {
         $values = Cache::remember(
-            "round:{$round->id}:track:{$track->id}:decoys:{$answer->answer_type_id}",
+            "round:{$round->id}:track:{$track->id}:decoys:v2:{$answer->answer_type_id}",
             self::REDIS_TTL,
             function () use ($round, $track, $answer): array {
                 $played = array_slice($round->tracks ?? [], 0, max(0, (int) $round->current - 1));
@@ -364,15 +377,33 @@ class RoundPlayerLevelService
                     ->pluck('value')
                     ->map(fn ($value) => trim((string) $value))
                     ->reject(fn (string $value) => $value === '')
-                    ->unique(fn (string $value) => mb_strtolower($value))
+                    ->unique(fn (string $value) => $this->optionKey($value))
                     ->values()
                     ->all();
             },
         );
 
-        $correct = mb_strtolower(trim((string) $answer->value));
+        return array_values(array_filter($values, fn (string $value) => ! $this->wouldBeAccepted($value, $answer)));
+    }
 
-        return array_values(array_filter($values, fn (string $value) => mb_strtolower($value) !== $correct));
+    /**
+     * How the answer check reads an option: accents, punctuation, parentheses and articles aside.
+     */
+    private function optionKey(string $value): string
+    {
+        $key = sanitizeString($value);
+
+        return $key !== '' ? $key : mb_strtolower($value);
+    }
+
+    /**
+     * The option, typed in the answer field, would find this answer.
+     */
+    private function wouldBeAccepted(string $option, TrackAnswer $answer): bool
+    {
+        $sanitized = sanitizeString($option);
+
+        return $this->answerMatcher->evaluate($sanitized, $this->answerMatcher->words($sanitized), $answer)['complete'];
     }
 
     /**

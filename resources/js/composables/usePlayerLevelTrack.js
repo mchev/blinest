@@ -12,6 +12,8 @@ const emptyState = () => ({
   roundId: null,
   trackId: null,
   level: null,
+  /** The room's assisted answer types (Artist, Movie…), main one first. */
+  types: [],
   points: { unaided: 1, assisted: 1, choices: 1 },
   schedule: [],
   hint: null,
@@ -44,6 +46,7 @@ const isCurrent = (roundId, trackId) => state.roundId === roundId && state.track
 
 const applyAssists = (data) => {
   state.level = data.level
+  state.types = data.types || []
   roundLevel.roundId = state.roundId
   roundLevel.level = data.level
   state.points = data.points || state.points

@@ -6,7 +6,7 @@ import axios from 'axios'
 export const PLAYER_LEVELS = [
   { value: 0, label: 'Easy', assists: 'Hint, first letters or multiple choice' },
   { value: 1, label: 'Medium', assists: 'Hint, first letters' },
-  { value: 2, label: 'Hard', assists: "Hint, then the artist's first letters" },
+  { value: 2, label: 'Hard', assists: 'Hint, then the main answer’s first letters' },
   { value: 3, label: 'Expert', assists: 'No assist' },
 ]
 

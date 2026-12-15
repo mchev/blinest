@@ -39,7 +39,7 @@ enum PlayerLevel: int
     /**
      * Share of the track after which an assist shows, null when the level does not get it.
      *
-     * @param  'hint'|'artist_letter'|'title_letter'  $assist
+     * @param  'hint'|'main_letter'|'second_letter'  $assist
      */
     public function assistAt(string $assist): ?float
     {

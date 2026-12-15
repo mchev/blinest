@@ -36,6 +36,7 @@ class Round extends Model
         'is_playing',
         'current_track_started_at',
         'has_player_levels',
+        'player_level_answer_types',
     ];
 
     /**
@@ -53,6 +54,7 @@ class Round extends Model
             'finished_at' => 'datetime',
             'current_track_started_at' => 'datetime',
             'has_player_levels' => 'boolean',
+            'player_level_answer_types' => 'array',
         ];
     }
 

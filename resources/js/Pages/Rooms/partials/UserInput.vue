@@ -228,7 +228,22 @@ const onServerMessage = (data) => {
 /** Rooms with player levels: the assists of this player's level, and what each answer still scores. */
 const { state: levelTrack, openChoices, choose } = usePlayerLevelTrack()
 const hasPlayerLevel = computed(() => levelTrack.level !== null && levelTrack.level !== undefined)
-const LEVEL_ASSISTS = ['Your assists: the hint, then for each answer its first letters or a multiple choice, not both.', 'Your assists: the hint, then the first letters of the artist and of the title.', 'Your assists: the hint at mid-track, then the first letters of the artist.', 'No assist: every answer you find scores in full.']
+/** What the player's level gives, on the room's assisted answers (main one first). */
+const levelAssists = (level) => {
+  const types = levelTrack.types.map((type) => __(type))
+  const listFormat = new Intl.ListFormat(document.documentElement.lang || undefined, { type: 'conjunction' })
+
+  switch (level) {
+    case 0:
+      return __('Your assists: the hint, then for each answer (:types) its first letters or a multiple choice, not both.', { types: listFormat.format(types) })
+    case 1:
+      return __('Your assists: the hint, then the first letters (:types).', { types: listFormat.format(types) })
+    case 2:
+      return __('Your assists: the hint at mid-track, then the first letters (:types).', { types: types[0] ?? '' })
+    default:
+      return __('No assist: every answer you find scores in full.')
+  }
+}
 /** 0.75 → "−25 %": what an assist costs, read from the server's configuration. */
 const formatPenalty = (share) => new Intl.NumberFormat(document.documentElement.lang || undefined, { style: 'percent', signDisplay: 'exceptZero' }).format(share - 1)
 const hasChoicesLevel = computed(() => levelTrack.level === 0)
@@ -238,7 +253,7 @@ const levelExplanation = computed(() => {
     return ''
   }
 
-  const parts = [__(LEVEL_ASSISTS[levelTrack.level]), __('Answer before an assist shows: full points and bonuses.')]
+  const parts = [levelAssists(levelTrack.level), __('Answer before an assist shows: full points and bonuses.')]
   if (levelTrack.level !== 3) {
     parts.push(__('After an assist: :penalty on that answer, no bonus.', { penalty: formatPenalty(levelTrack.points.assisted) }))
   }

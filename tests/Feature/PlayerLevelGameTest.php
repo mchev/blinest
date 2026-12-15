@@ -45,6 +45,8 @@ class PlayerLevelGameTest extends TestCase
 
     private TrackAnswer $title;
 
+    private ?TrackAnswer $movie = null;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -261,6 +263,104 @@ class PlayerLevelGameTest extends TestCase
         $this->answerAt(3, '!indice')->assertOk()->assertJsonPath('message.type', 'bad');
     }
 
+    public function test_the_room_chooses_which_answers_get_their_first_letters(): void
+    {
+        $this->createLevelRound(PlayerLevel::Medium, withMovies: true);
+        $this->round->update(['player_level_answer_types' => [$this->movie->answer_type_id]]);
+
+        $this->assistsAt(12)
+            ->assertJsonPath('types', ['Movie'])
+            ->assertJsonPath('schedule', [['kind' => 'main_letter', 'at' => 10, 'type_id' => $this->movie->answer_type_id, 'type' => 'Movie']])
+            ->assertJsonPath('letters', [['answer_id' => $this->movie->id, 'mask' => 'T___ L_____']]);
+
+        $this->answerAt(12, 'Daft Punk')->assertOk();
+        $this->answerAt(13, 'Tron Legacy')->assertOk();
+
+        $this->assertSame(1.5 + 0.75, $this->gamePoints());
+        $this->assertSame(1.5, $this->rawPoints());
+    }
+
+    public function test_the_multiple_choice_only_concerns_the_answers_the_room_chose(): void
+    {
+        $this->createLevelRound(PlayerLevel::Easy, withMovies: true);
+        $this->round->update(['player_level_answer_types' => [$this->movie->answer_type_id, $this->title->answer_type_id]]);
+
+        $this->assistsAt(2)->assertJsonPath('choosable', [$this->title->id, $this->movie->id]);
+        $this->openChoicesAt(2, $this->artist->id)->assertStatus(409);
+
+        $options = $this->openChoicesAt(2, $this->movie->id)->assertOk()->json('choices.0.options');
+        $this->assertEqualsCanonicalizing(['Tron Legacy', 'Interstellar', 'Drive', 'Electroma'], $options);
+    }
+
+    public function test_the_multiple_choice_offers_each_movie_once_and_never_another_way_to_write_the_answer(): void
+    {
+        $this->createLevelRound(PlayerLevel::Easy, withMovies: true);
+        $this->round->update(['player_level_answer_types' => [$this->movie->answer_type_id]]);
+        $this->movie->update(['value' => 'Le Roi Lion', 'aliases' => ['The Lion King']]);
+        TrackAnswer::query()->where('answer_type_id', $this->movie->answer_type_id)->where('track_id', '!=', $this->track->id)->delete();
+        $owner = $this->round->room->owner;
+        $playlist = $this->round->room->playlists()->first();
+        foreach (['Le Roi Lion', 'le roi lion (1994)', 'The Lion King', 'Le Roi Lionn', 'Aladdin', 'aladdin !', 'Aladdin', 'Mulan', 'Hercule'] as $movie) {
+            $other = $this->createTrack($playlist, $owner);
+            TrackAnswer::create(['track_id' => $other->id, 'answer_type_id' => $this->movie->answer_type_id, 'value' => $movie, 'score' => 1.0]);
+        }
+        Cache::forget(Track::answersCacheKey($this->track->id));
+
+        $options = $this->openChoicesAt(2, $this->movie->id)->assertOk()->json('choices.0.options');
+
+        $this->assertEqualsCanonicalizing(['le roi lion', 'aladdin', 'mulan', 'hercule'], array_map('sanitizeString', $options));
+    }
+
+    public function test_answer_types_removed_since_give_the_assists_back_to_the_artist_and_title(): void
+    {
+        $this->createLevelRound(PlayerLevel::Medium);
+        $this->round->update(['player_level_answer_types' => [999]]);
+
+        $this->assistsAt(21)->assertJsonPath('types', ['Artist', 'Title'])->assertJsonCount(2, 'letters');
+    }
+
+    public function test_room_moderator_chooses_the_answers_with_assists_for_the_next_rounds_only(): void
+    {
+        $this->createLevelRound(PlayerLevel::Medium, withMovies: true);
+        $room = $this->round->room;
+        $room->moderators()->attach($this->player);
+        $options = ['tracks_by_round' => 10, 'track_duration' => 30, 'pause_between_tracks' => 5, 'pause_between_rounds' => 10, 'is_chat_active' => true, 'is_autostart' => true, 'is_random' => true, 'has_player_levels' => true];
+        $movieType = $this->movie->answer_type_id;
+        $titleType = $this->title->answer_type_id;
+
+        $this->actingAs($this->player)->putJson(route('rooms.options', $room->id), [...$options, 'player_level_answer_types' => [$titleType, $titleType]])
+            ->assertJsonValidationErrors('player_level_answer_types.1');
+        $this->putJson(route('rooms.options', $room->id), [...$options, 'player_level_answer_types' => [999]])
+            ->assertJsonValidationErrors('player_level_answer_types.0');
+        $this->putJson(route('rooms.options', $room->id), [...$options, 'player_level_answer_types' => [$movieType, $titleType, $this->artist->answer_type_id]])
+            ->assertJsonValidationErrors('player_level_answer_types');
+
+        $this->put(route('rooms.options', $room->id), [...$options, 'player_level_answer_types' => [$movieType, $titleType]])->assertRedirect();
+        $this->put(route('rooms.options', $room->id), [...$options, 'player_level_answer_types' => null])->assertRedirect();
+
+        $this->assertSame([$movieType, $titleType], $room->refresh()->player_level_answer_types);
+        $this->assertNull($this->round->refresh()->player_level_answer_types);
+    }
+
+    public function test_the_options_form_offers_the_answer_types_of_the_room_tracks_to_its_moderators(): void
+    {
+        $this->createLevelRound(PlayerLevel::Medium, withMovies: true);
+        $room = $this->round->room;
+        $route = route('rooms.player-level-answer-types', $room->id);
+
+        $this->actingAs($this->player)->getJson($route)->assertForbidden();
+
+        $room->moderators()->attach($this->player);
+        $response = $this->getJson($route)
+            ->assertOk()
+            ->assertJsonPath('selected', [$this->artist->answer_type_id, $this->title->answer_type_id]);
+
+        $this->assertEqualsCanonicalizing(
+            [['id' => $this->artist->answer_type_id, 'name' => 'Artist', 'tracks' => 4], ['id' => $this->title->answer_type_id, 'name' => 'Title', 'tracks' => 4], ['id' => $this->movie->answer_type_id, 'name' => 'Movie', 'tracks' => 4]],
+            $response->json('available'),
+        );
+    }
+
     public function test_room_moderator_turns_player_levels_on_for_the_next_rounds_only(): void
     {
         $this->createLevelRound(PlayerLevel::Medium);
@@ -303,7 +403,7 @@ class PlayerLevelGameTest extends TestCase
         $this->assertEquals(1, TotalScore::query()->where('totalscorable_id', $other->id)->value('score'));
     }
 
-    private function createLevelRound(PlayerLevel $playerLevel, ?string $hint = null): void
+    private function createLevelRound(PlayerLevel $playerLevel, ?string $hint = null, bool $withMovies = false): void
     {
         $owner = User::factory()->create();
         $this->player = User::factory()->create(['player_level' => $playerLevel]);
@@ -328,11 +428,20 @@ class PlayerLevelGameTest extends TestCase
         $this->artist = TrackAnswer::create(['track_id' => $this->track->id, 'answer_type_id' => $artistType->id, 'value' => 'Daft Punk', 'score' => 1.0]);
         $this->title = TrackAnswer::create(['track_id' => $this->track->id, 'answer_type_id' => $titleType->id, 'value' => 'One More Time', 'score' => 1.0]);
 
+        $movieType = $withMovies ? AnswerType::create(['name' => 'Movie']) : null;
+        if ($movieType) {
+            $this->movie = TrackAnswer::create(['track_id' => $this->track->id, 'answer_type_id' => $movieType->id, 'value' => 'Tron Legacy', 'score' => 1.0]);
+        }
+
+        $movies = ['Interstellar', 'Drive', 'Electroma'];
         foreach (['Around The World' => 'Justice', 'Get Lucky' => 'Air', 'Harder Better' => 'Cassius'] as $otherTitle => $otherArtist) {
             $other = $this->createTrack($playlist, $owner);
             $this->otherTracks[] = $other;
             TrackAnswer::create(['track_id' => $other->id, 'answer_type_id' => $titleType->id, 'value' => $otherTitle, 'score' => 1.0]);
             TrackAnswer::create(['track_id' => $other->id, 'answer_type_id' => $artistType->id, 'value' => $otherArtist, 'score' => 1.0]);
+            if ($movieType) {
+                TrackAnswer::create(['track_id' => $other->id, 'answer_type_id' => $movieType->id, 'value' => array_shift($movies), 'score' => 1.0]);
+            }
         }
 
         $this->round = Round::create([

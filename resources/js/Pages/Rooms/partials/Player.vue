@@ -73,17 +73,10 @@ const roundState = ref(props.initialRound)
 
 /** Rooms with player levels: where scoring stops for this player, and when each assist shows. */
 const { state: levelTrack } = usePlayerLevelTrack()
-const ASSIST_LABELS = {
-  hint: 'Hint',
-  artist_letter: 'First letter of the artist',
-  title_letter: 'First letter of the title',
-}
-/** Short marks on the progress bar: A(rtist) and T(itle) read the same in French, English and Spanish. */
-const ASSIST_ICONS = {
-  hint: '?',
-  artist_letter: 'A',
-  title_letter: 'T',
-}
+/** The hint, or the first letters of one of the room's assisted answers (its type: Artist, Movie…). */
+const assistLabel = (step) => (step.kind === 'hint' ? __('Hint') : __(':type: first letters', { type: __(step.type ?? '') }))
+/** Short mark on the progress bar: "?" for the hint, else the initial of the answer type, in the player's language. */
+const assistIcon = (step) => (step.kind === 'hint' ? '?' : (__(step.type ?? '').charAt(0) || '·').toLocaleUpperCase())
 const trackDurationSeconds = computed(() => parseInt(props.room.track_duration) || 0)
 /** The share of the track that earns the speed bonus (RoundAnswerRecorder::SPEED_BONUS_SHARE). */
 const SPEED_BONUS_PERCENT = 18
@@ -91,7 +84,7 @@ const ENDING_SECONDS = 5
 const secondsLeft = computed(() => Math.max(0, Math.ceil(trackDurationSeconds.value - currentTime.value)))
 /** The last seconds of a track: the bar warns that time is running out. */
 const isEnding = computed(() => Boolean(track.value) && percent.value > 0 && percent.value < 100 && secondsLeft.value <= ENDING_SECONDS)
-const assistMarks = computed(() => (trackDurationSeconds.value ? levelTrack.schedule.map((step) => ({ kind: step.kind, left: Math.min(100, (step.at / trackDurationSeconds.value) * 100) })) : []))
+const assistMarks = computed(() => (trackDurationSeconds.value ? levelTrack.schedule.map((step) => ({ kind: step.kind, label: assistLabel(step), icon: assistIcon(step), left: Math.min(100, (step.at / trackDurationSeconds.value) * 100) })) : []))
 
 // --- Synchronised start: every player starts the track at the same server instant ---
 
@@ -1039,10 +1032,10 @@ onBeforeUnmount(() => {
               <span class="room-progress__playhead" :style="`left: ${percent}%`" aria-hidden="true"></span>
 
               <!-- Player levels: when each assist shows -->
-              <Tooltip v-for="mark in assistMarks" :key="mark.kind" :text="__(ASSIST_LABELS[mark.kind])">
+              <Tooltip v-for="mark in assistMarks" :key="mark.kind" :text="mark.label">
                 <span class="room-player__assist" :class="{ 'room-player__assist--reached': percent >= mark.left }" :style="`left: ${mark.left}%`">
-                  <span aria-hidden="true">{{ ASSIST_ICONS[mark.kind] }}</span>
-                  <span class="sr-only">{{ __(ASSIST_LABELS[mark.kind]) }}</span>
+                  <span aria-hidden="true">{{ mark.icon }}</span>
+                  <span class="sr-only">{{ mark.label }}</span>
                 </span>
               </Tooltip>
 
