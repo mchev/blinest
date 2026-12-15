@@ -135,7 +135,7 @@ class HandleInertiaRequests extends Middleware
             'language' => function () {
                 $locale = app()->getLocale();
 
-                return Cache::remember("inertia_translations_v103_{$locale}", 3600, function () use ($locale) {
+                return Cache::remember("inertia_translations_v104_{$locale}", 3600, function () use ($locale) {
                     return translations(
                         base_path('lang/'.$locale.'.json')
                     );

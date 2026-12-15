@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Rules\AudioDuration;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class LocalTrackRequest extends FormRequest
 {
@@ -26,7 +27,8 @@ class LocalTrackRequest extends FormRequest
         return [
             'playlist_id' => ['nullable', 'integer', 'exists:playlists,id'],
             'artist_name' => ['required', 'max:255'],
-            'track_name' => ['required', 'max:255', 'unique:local_tracks,track_name,NULL,id,artist_name,'.$this->artist_name],
+            // A rule object: written as a string, the commas of "Rod Stewart, Bryan Adams & Sting" would split it.
+            'track_name' => ['required', 'max:255', Rule::unique('local_tracks', 'track_name')->where('artist_name', (string) $this->input('artist_name'))],
             'audio' => ['required', 'file', 'mimes:mp3', 'max:1024', new AudioDuration(30)],
             'artwork' => ['required', 'file', 'mimes:png,jpg,jpeg,webp', 'max:2048'],
         ];

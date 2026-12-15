@@ -10,6 +10,7 @@ use App\Models\Room;
 use App\Models\Track;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -124,6 +125,54 @@ class ModerationLocalTracksTest extends TestCase
     /**
      * @return array{0: User, 1: User, 2: LocalTrack}
      */
+    public function test_moderator_sees_how_many_playlist_tracks_use_each_local_track_whatever_the_sort(): void
+    {
+        [$moderator, $uploader, $unused] = $this->createModeratorAndLocalTrack();
+        $used = LocalTrack::query()->create([
+            'track_name' => 'Used Track',
+            'artist_name' => 'Used Artist',
+            'audio_path' => 'local-tracks/used.mp3',
+            'artwork_path' => 'local-tracks/used.jpg',
+            'user_id' => $uploader->id,
+            'created_at' => now()->subDay(),
+        ]);
+        $playlist = Playlist::query()->create(['name' => 'Usage Playlist', 'user_id' => $uploader->id]);
+        foreach ([(string) $used->id, (string) $used->id, '999999'] as $providerId) {
+            Track::query()->create(['playlist_id' => $playlist->id, 'user_id' => $uploader->id, 'provider' => 'local', 'provider_id' => $providerId, 'preview_url' => 'https://example.com/a.mp3', 'artwork_url' => 'https://example.com/a.jpg']);
+        }
+        Track::query()->create(['playlist_id' => $playlist->id, 'user_id' => $uploader->id, 'provider' => 'deezer', 'provider_id' => (string) $unused->id, 'preview_url' => 'https://example.com/b.mp3', 'artwork_url' => 'https://example.com/b.jpg']);
+
+        $this->actingAs($moderator)->get(route('moderation.tracks.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('tracks.data.0.id', $unused->id)
+                ->where('tracks.data.0.playlists_usage_count', 0)
+                ->where('tracks.data.1.id', $used->id)
+                ->where('tracks.data.1.playlists_usage_count', 2));
+
+        $this->get(route('moderation.tracks.index', ['sort_by' => 'playlists_usage_count', 'sort_direction' => 'desc', 'per_page' => 5000]))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('tracks.per_page', 20)
+                ->where('tracks.total', 2)
+                ->where('tracks.data.0.id', $used->id)
+                ->where('tracks.data.0.playlists_usage_count', 2)
+                ->where('tracks.data.1.playlists_usage_count', 0));
+    }
+
+    public function test_an_artist_name_with_commas_is_checked_for_duplicates_like_any_other(): void
+    {
+        [$moderator, , $localTrack] = $this->createModeratorAndLocalTrack();
+        $localTrack->update(['track_name' => 'All For Love', 'artist_name' => 'Rod Stewart, Bryan Adams & Sting']);
+        $upload = fn (string $artist) => $this->actingAs($moderator)->from(route('moderation.tracks.index'))->post(route('local-tracks.store'), [
+            'artist_name' => $artist,
+            'track_name' => 'All For Love',
+            'audio' => UploadedFile::fake()->create('segment.mp3', 400, 'audio/mpeg'),
+            'artwork' => UploadedFile::fake()->image('cover.jpg'),
+        ]);
+
+        $upload('Rod Stewart, Bryan Adams & Sting')->assertRedirect()->assertSessionHasErrors('track_name');
+        $upload('Rod Stewart, Sting & Bryan Adams')->assertRedirect()->assertSessionDoesntHaveErrors('track_name');
+    }
+
     private function createModeratorAndLocalTrack(): array
     {
         $moderator = User::factory()->create(['email_verified_at' => now()]);
