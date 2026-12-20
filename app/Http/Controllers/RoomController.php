@@ -7,7 +7,6 @@ use App\Events\RoomState as RoomStateEvent;
 use App\Jobs\StartRound;
 use App\Jobs\UpdateUserLevel;
 use App\Models\Category;
-use App\Models\Playlist;
 use App\Models\Room;
 use App\Models\Track;
 use App\Models\User;
@@ -245,44 +244,53 @@ class RoomController extends Controller
             return redirect()->route('rooms.index');
         }
 
-        $room->load('moderators', 'playlists');
-
-        $available_playlists = Playlist::isPublic()->get()
-            ->merge($user->moderatedPlaylists);
+        // Only what the page shows: no live state (players connected, current track) to compute here.
+        $room->setAppends(['photo'])->makeVisible('password')->load([
+            'moderators:id,name,photo_path',
+            'playlists' => fn ($query) => $query->select('playlists.id', 'playlists.name', 'playlists.user_id', 'playlists.is_public')
+                ->withCount('tracks')
+                ->with('owner:id,name'),
+        ]);
 
         Head::title(__('Edit Room'));
 
         return Inertia::render('Rooms/Edit', [
-            'room' => $room->makeVisible('password'),
-            'categories' => Category::orderBy('name')->get(),
-            'available_playlists' => $available_playlists,
+            'room' => $room,
+            'categories' => Category::orderBy('name')->get(['id', 'name']),
+            'can_manage' => $user->isRoomOwner($room) || $user->isAdministrator(),
         ]);
     }
 
+    /**
+     * The edit page saves everything at once: the room, and its game options when they are sent.
+     */
     public function update(Request $request, Room $room)
     {
         if (! $request->user()->isRoomModerator($room)) {
             abort(403);
         }
 
+        $withOptions = $request->has('tracks_by_round');
+
         $request->validate([
             'name' => ['required', 'max:25', new Reserved, Rule::unique('rooms')->ignore($room->id)],
             'description' => ['nullable'],
             'category_id' => ['required', 'exists:categories,id'],
-            'playlist_id' => ['nullable', 'id'],
             'photo' => 'nullable|image|mimes:jpeg,png,webp|max:2048',
+            ...($withOptions ? $this->optionRules() : []),
         ]);
-
-        $oldPlaylistId = $room->playlist_id;
-        $room->update($request->only('name', 'description', 'category_id', 'playlist_id'));
-
-        // Invalidate tracks_count cache if playlist changed
-        if ($oldPlaylistId != $room->playlist_id) {
-            Cache::forget("room_{$room->id}_tracks_count");
-        }
 
         if ($request->file('photo')) {
             $this->authorize('changeRoomPicture');
+        }
+
+        $room->update($request->only('name', 'description', 'category_id'));
+
+        if ($withOptions) {
+            $this->saveOptions($request, $room);
+        }
+
+        if ($request->file('photo')) {
             $room->updatePhoto($request->file('photo'));
         }
 
@@ -311,13 +319,28 @@ class RoomController extends Controller
         ]);
     }
 
+    /**
+     * The game options alone, from the room's options modal.
+     */
     public function updateOptions(Request $request, Room $room)
     {
         if (! $request->user()->isRoomModerator($room)) {
             abort(403);
         }
 
-        $request->validate([
+        $request->validate($this->optionRules());
+
+        $this->saveOptions($request, $room);
+
+        return Redirect::back()->with('success', __('Options updated'));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function optionRules(): array
+    {
+        return [
             'password' => ['nullable'],
             'tracks_by_round' => ['required', 'integer', 'min:1', 'max:50'],
             'track_duration' => ['required', 'integer', 'min:5', 'max:30'],
@@ -331,16 +354,21 @@ class RoomController extends Controller
             'player_level_answer_types' => ['sometimes', 'nullable', 'array', 'min:1', 'max:'.AssistedAnswerTypes::MAX],
             'player_level_answer_types.*' => ['integer', 'distinct', 'exists:answer_types,id'],
             'color' => ['nullable'],
-        ]);
+        ];
+    }
 
+    private function saveOptions(Request $request, Room $room): void
+    {
         $room->update($request->only('tracks_by_round', 'track_duration', 'pause_between_tracks', 'pause_between_rounds', 'is_chat_active', 'is_autostart', 'is_random', 'has_player_levels', 'color'));
+        // Read before the next update, which resets what changed.
+        $playerLevelsToggled = $room->wasChanged('has_player_levels');
 
         if ($request->filled('player_level_answer_types')) {
             $room->update(['player_level_answer_types' => array_map('intval', array_values($request->input('player_level_answer_types')))]);
         }
 
         // The per-level rankings appear or go with the option
-        if ($room->wasChanged('has_player_levels')) {
+        if ($playerLevelsToggled) {
             app(RoomLeaderboardService::class)->forgetCache($room);
         }
 
@@ -357,12 +385,12 @@ class RoomController extends Controller
         } else {
             $room->update(['password' => null]);
         }
-
-        return Redirect::back()->with('success', __('Options updated'));
     }
 
-    public function destroy(Room $room)
+    public function destroy(Request $request, Room $room)
     {
+        abort_unless($request->user()->isRoomOwner($room) || $request->user()->isAdministrator(), 403);
+
         $room->deletePhoto();
         $room->moderators()->detach();
         $room->delete();
@@ -370,8 +398,10 @@ class RoomController extends Controller
         return Redirect::route('rooms.index')->with('success', __('Room deleted'));
     }
 
-    public function deletePicture(Room $room)
+    public function deletePicture(Request $request, Room $room)
     {
+        abort_unless($request->user()->hasRoomControl($room), 403);
+
         $room->deletePhoto();
 
         return Redirect::back()->with('success', __('Room picture deleted'));
