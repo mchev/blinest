@@ -1,19 +1,21 @@
 <script setup>
-import { PLAYER_LEVELS } from '@/composables/usePlayerLevel'
+import { PLAYER_LEVELS, usePlayerLevel } from '@/composables/usePlayerLevel'
 import { computed, ref } from 'vue'
-import { usePage } from '@inertiajs/vue3'
 import Card from '@/Components/Card.vue'
 import Icon from '@/Components/Icon.vue'
 import RoomRankingBoard from './RoomRankingBoard.vue'
 
 const props = defineProps({
+  /** The player's level in this room is the board shown first. */
+  roomId: {
+    type: Number,
+    required: true,
+  },
   rankings: {
     type: Object,
     required: true,
   },
 })
-
-const page = usePage()
 
 const boards = [
   { key: 'week', title: 'This week' },
@@ -24,7 +26,8 @@ const LEVELS = PLAYER_LEVELS
 
 /** Rooms with player levels: this week's game points, one board per level, the player's own level first. */
 const hasLevelBoards = computed(() => Object.keys(props.rankings.levels || {}).length > 0)
-const selectedLevel = ref(page.props.auth.user?.player_level ?? 1)
+const { current: roomLevel } = usePlayerLevel(() => props.roomId)
+const selectedLevel = ref(roomLevel.value)
 </script>
 
 <template>

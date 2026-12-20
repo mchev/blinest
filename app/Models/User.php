@@ -183,6 +183,43 @@ class User extends Authenticatable
         return $this->hasMany(Room::class);
     }
 
+    /**
+     * @return HasMany<RoomPlayerLevel, $this>
+     */
+    public function roomPlayerLevels(): HasMany
+    {
+        return $this->hasMany(RoomPlayerLevel::class);
+    }
+
+    /**
+     * The level the player plays with in a room: the one chosen for it, otherwise their account level.
+     */
+    public function playerLevelFor(Room|int $room): PlayerLevel
+    {
+        $roomId = $room instanceof Room ? $room->id : $room;
+
+        return $this->roomPlayerLevels()->where('room_id', $roomId)->value('player_level')
+            ?? $this->player_level
+            ?? PlayerLevel::Medium;
+    }
+
+    /**
+     * Chooses the player's level for one room, or their account level (used in the rooms not chosen yet) without a room.
+     */
+    public function choosePlayerLevel(PlayerLevel $level, Room|int|null $room = null): void
+    {
+        if ($room === null) {
+            $this->update(['player_level' => $level]);
+
+            return;
+        }
+
+        $this->roomPlayerLevels()->updateOrCreate(
+            ['room_id' => $room instanceof Room ? $room->id : $room],
+            ['player_level' => $level],
+        );
+    }
+
     public function moderatedRooms(): MorphToMany
     {
         return $this->morphedByMany(Room::class, 'moderable')

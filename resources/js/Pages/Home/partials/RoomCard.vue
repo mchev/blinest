@@ -201,7 +201,7 @@ function dotActive(index) {
           {{ t('Final tracks') }}
         </span>
         <span v-if="showsLevelMenu" class="pointer-events-auto contents">
-          <PlayerLevelMenu badge />
+          <PlayerLevelMenu :room-id="room.id" badge />
         </span>
         <span v-else-if="hasPlayerLevels" class="retro-badge">
           {{ t('Player levels') }}

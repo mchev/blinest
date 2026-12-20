@@ -496,7 +496,7 @@ const fetchRoundScores = async (roundId) => {
               </div>
             </div>
           </template>
-          <RoomRankings v-if="rankings" :rankings="rankings" class="mt-8" />
+          <RoomRankings v-if="rankings" :rankings="rankings" :room-id="room.id" class="mt-8" />
         </Deferred>
 
         <Card v-if="public_rooms?.length" class="mt-8 hidden md:block">

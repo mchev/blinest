@@ -34,7 +34,7 @@ const toggleChat = () => {
     <div class="room-actions">
       <!-- The player's own setting -->
       <div v-if="user && room.has_player_levels" class="room-actions__group">
-        <PlayerLevelMenu :round="round" />
+        <PlayerLevelMenu :round="round" :room-id="room.id" />
       </div>
 
       <!-- Moderators: options and round controls -->
