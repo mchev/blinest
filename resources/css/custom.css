@@ -584,6 +584,89 @@
     @apply border-t border-white/10 bg-brand-midnight/40 px-5 py-4 sm:px-6 sm:py-5;
   }
 
+  /* Room edit page: the section menu, a sticky bar of tabs on small screens, a sticky column on large ones. */
+  .room-edit-nav {
+    @apply sticky top-0 z-30 -mx-1 mb-6 bg-brand-midnight/85 px-1 py-2 backdrop-blur-md lg:top-6 lg:mx-0 lg:mb-0 lg:self-start lg:bg-transparent lg:p-0 lg:backdrop-blur-none;
+  }
+
+  .room-edit-nav__list {
+    @apply flex gap-1 overflow-x-auto lg:flex-col;
+    scrollbar-width: none;
+  }
+
+  .room-edit-nav__link {
+    @apply relative block whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium text-white/55 transition-colors hover:bg-white/5 hover:text-white;
+  }
+
+  .room-edit-nav__link--active {
+    @apply bg-white/[0.07] text-white;
+  }
+
+  .room-edit-nav__link--active::before {
+    @apply absolute inset-x-3 -bottom-px h-0.5 rounded-full bg-brand-accent lg:inset-x-auto lg:inset-y-1.5 lg:bottom-auto lg:left-0 lg:h-auto lg:w-0.5;
+    content: '';
+  }
+
+  /* Room settings (edit page and options modal): headings, sliders, switches. */
+  .room-settings-heading {
+    @apply mb-4 text-[11px] font-bold uppercase tracking-[0.18em] text-brand-secondary;
+  }
+
+  .room-settings-value {
+    @apply rounded-md bg-brand-accent/15 px-2 py-0.5 text-sm font-bold tabular-nums text-brand-accent-light;
+  }
+
+  .room-settings-value small {
+    @apply ml-0.5 text-xs font-semibold opacity-70;
+  }
+
+  .room-settings-range {
+    @apply h-1.5 w-full cursor-pointer appearance-none rounded-full;
+    background: linear-gradient(to right, rgb(var(--color-accent)) var(--fill, 0%), rgb(255 255 255 / 0.1) var(--fill, 0%));
+  }
+
+  .room-settings-range::-webkit-slider-thumb {
+    @apply h-4 w-4 appearance-none rounded-full border-2 border-white bg-brand-accent shadow-md transition-transform;
+  }
+
+  .room-settings-range::-moz-range-thumb {
+    @apply h-4 w-4 rounded-full border-2 border-white bg-brand-accent shadow-md;
+  }
+
+  .room-settings-range:hover::-webkit-slider-thumb,
+  .room-settings-range:focus-visible::-webkit-slider-thumb {
+    @apply scale-110;
+  }
+
+  .room-settings-range:focus-visible {
+    @apply outline-none ring-2 ring-brand-accent/40 ring-offset-2 ring-offset-brand-deep;
+  }
+
+  .room-settings-switch-row {
+    @apply flex cursor-pointer items-center gap-4 px-4 py-3.5 transition-colors hover:bg-white/[0.03];
+  }
+
+  .room-settings-switch {
+    @apply relative h-6 w-11 shrink-0 rounded-full bg-white/10 ring-1 ring-inset ring-white/10 transition-colors;
+  }
+
+  .room-settings-switch::after {
+    @apply absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform;
+    content: '';
+  }
+
+  .peer:checked + .room-settings-switch {
+    @apply bg-brand-accent ring-brand-accent;
+  }
+
+  .peer:checked + .room-settings-switch::after {
+    @apply translate-x-5;
+  }
+
+  .peer:focus-visible + .room-settings-switch {
+    @apply ring-2 ring-brand-accent/60;
+  }
+
   .retro-dropdown-panel {
     @apply overflow-hidden rounded-lg border border-white/10 bg-brand-midnight text-sm text-white shadow-2xl shadow-black/60;
   }
