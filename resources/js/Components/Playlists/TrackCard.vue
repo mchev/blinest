@@ -66,7 +66,7 @@ const downvoteBreakdown = computed(() => {
       <div v-for="answer in track.answers" :key="answer.id" class="flex cursor-pointer items-center justify-between rounded-md bg-neutral-700/30 px-2.5 py-1.5 transition-colors hover:bg-neutral-700/50" @click="$emit('edit-answer', track, answer)">
         <div class="flex min-w-0 flex-1 items-center gap-2">
           <span class="text-sm font-medium text-neutral-200">{{ __(answer.type.name) }}:</span>
-          <span class="truncate text-sm text-neutral-200">{{ answer.value }}</span>
+          <span class="min-w-0 break-words text-sm text-neutral-200">{{ answer.value }}</span>
         </div>
         <span class="ml-2 text-xs font-medium text-teal-400">{{ answer.score }}pts</span>
       </div>

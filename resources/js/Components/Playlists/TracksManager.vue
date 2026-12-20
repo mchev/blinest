@@ -759,11 +759,11 @@ onUnmounted(() => {
                 </div>
               </td>
               <td class="px-4 py-3">
-                <div class="min-w-[220px] max-w-[300px] space-y-1.5">
+                <div class="min-w-[260px] max-w-[480px] space-y-1.5">
                   <div v-for="answer in track.answers" :key="answer.id" class="group/answer flex cursor-pointer items-center justify-between rounded-md bg-neutral-700/30 px-2.5 py-1.5 transition-all hover:bg-neutral-700/50 hover:shadow-sm" @click="editAnswer(track, answer)">
                     <div class="flex min-w-0 flex-1 items-center gap-2">
                       <span class="whitespace-nowrap text-sm font-semibold text-neutral-200">{{ __(answer.type.name) }}:</span>
-                      <span class="truncate text-sm text-neutral-200">{{ answer.value }}</span>
+                      <span class="min-w-0 break-words text-sm text-neutral-200">{{ answer.value }}</span>
                       <span v-if="answer.aliases && answer.aliases.length" class="shrink-0 rounded bg-neutral-600/60 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-neutral-300" :title="answer.aliases.join('\n')"> +{{ answer.aliases.length }} {{ __('alt.') }} </span>
                     </div>
                     <span class="ml-2 whitespace-nowrap text-xs font-semibold text-teal-400">{{ answer.score }}pts</span>
