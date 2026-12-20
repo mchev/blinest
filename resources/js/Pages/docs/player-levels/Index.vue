@@ -336,7 +336,7 @@ const faqs = computed(() => [
           </li>
           <li class="flex gap-4">
             <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 border-brand-accent/50 bg-brand-accent/15 font-bold text-brand-accent">2</span>
-            <p class="text-neutral-300">{{ __('Pick your level. It is saved on your account and follows you in every room.') }}</p>
+            <p class="text-neutral-300">{{ __('Pick your level in each room: every room keeps its own, so you can be an expert in one theme and a beginner in another.') }}</p>
           </li>
           <li class="flex gap-4">
             <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 border-brand-accent/50 bg-brand-accent/15 font-bold text-brand-accent">3</span>

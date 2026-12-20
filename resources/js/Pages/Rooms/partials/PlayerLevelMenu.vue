@@ -15,6 +15,11 @@ const props = defineProps({
     type: Object,
     default: null,
   },
+  /** Each room keeps its own level. */
+  roomId: {
+    type: Number,
+    required: true,
+  },
   /** A small badge with the level alone (room cards), instead of the room header button. */
   badge: {
     type: Boolean,
@@ -22,7 +27,7 @@ const props = defineProps({
   },
 })
 
-const { current, saving, choose } = usePlayerLevel()
+const { current, saving, choose } = usePlayerLevel(() => props.roomId)
 const { roundLevel } = usePlayerLevelTrack()
 
 const triggerId = useId()
