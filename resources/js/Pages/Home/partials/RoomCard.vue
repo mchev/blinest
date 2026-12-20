@@ -3,7 +3,7 @@ import { ref, computed, toRef } from 'vue'
 import { Link, usePage } from '@inertiajs/vue3'
 import PlayingIcon from '@/Components/PlayingIcon.vue'
 import Icon from '@/Components/Icon.vue'
-import PlayerLevelPicker from '@/Components/PlayerLevelPicker.vue'
+import PlayerLevelMenu from '@/Pages/Rooms/partials/PlayerLevelMenu.vue'
 import { useRoomPublicChannel } from '@/composables/useRoomPublicChannel'
 import { useRoomPoster } from '@/composables/useRoomPoster'
 
@@ -88,17 +88,9 @@ const isCatalog = computed(() => props.variant === 'catalog')
 
 const roomHref = computed(() => `/rooms/${props.room.slug}`)
 
-/** Rooms with player levels: a click first offers the level, the last one chosen already selected. */
+/** Rooms with player levels: a signed-in player sees their saved level in a badge, and changes it from its menu. */
 const hasPlayerLevels = computed(() => Boolean(props.room.has_player_levels))
-const asksLevel = computed(() => hasPlayerLevels.value && Boolean(page.props.auth.user))
-const choosingLevel = ref(false)
-const entryComponent = computed(() => (asksLevel.value ? 'button' : Link))
-
-function onEntryClick() {
-  if (asksLevel.value) {
-    choosingLevel.value = true
-  }
-}
+const showsLevelMenu = computed(() => hasPlayerLevels.value && Boolean(page.props.auth.user))
 
 const trackStatLabel = computed(() => {
   if (isPlaying.value) {
@@ -138,7 +130,7 @@ function dotActive(index) {
 <template>
   <article ref="cardRef" class="group flex h-full w-full flex-col">
     <div class="game-card flex h-full flex-col" :class="{ 'game-card--live': isPlayingEmpty, 'game-card--hot': isPlayingWithPlayers }">
-      <component :is="entryComponent" :type="asksLevel ? 'button' : undefined" :href="asksLevel ? undefined : roomHref" :rel="isPrivateRoom && !asksLevel ? 'nofollow' : undefined" :prefetch="asksLevel ? undefined : 'hover'" class="relative block w-full overflow-hidden text-left" :class="isFeatured ? 'aspect-[16/10]' : 'aspect-[16/9]'" @click="onEntryClick">
+      <Link :href="roomHref" :rel="isPrivateRoom ? 'nofollow' : undefined" prefetch="hover" class="relative block w-full overflow-hidden text-left" :class="isFeatured ? 'aspect-[16/10]' : 'aspect-[16/9]'">
         <img v-if="hasCustomPhoto" :src="room.photo" :alt="room.name" class="h-full w-full object-cover transition-transform duration-700 motion-safe:group-hover:scale-105" loading="lazy" />
         <div v-else class="flex h-full w-full items-center justify-center bg-gradient-to-br transition-transform duration-700 motion-safe:group-hover:scale-105" :class="posterGradient" aria-hidden="true">
           <span class="game-card__poster-grid" aria-hidden="true" />
@@ -151,22 +143,6 @@ function dotActive(index) {
 
         <div v-if="isPlaying" class="pointer-events-none absolute inset-x-0 top-3 flex justify-center" :class="isPlayingWithPlayers ? 'text-brand-secondary' : 'text-brand-primary'">
           <PlayingIcon class="h-8 w-14 drop-shadow-lg sm:h-10 sm:w-16" />
-        </div>
-
-        <div class="absolute left-2.5 top-2.5 z-20 flex flex-wrap gap-1.5">
-          <span v-if="isPlaying" class="live-pill" :class="{ 'live-pill--hot': isPlayingWithPlayers }">
-            <span class="live-pill__dot" :class="{ 'live-pill__dot--hot': isPlayingWithPlayers }" aria-hidden="true" />
-            LIVE
-          </span>
-          <span v-else class="retro-badge">
-            {{ statusLabel }}
-          </span>
-          <span v-if="isNearEnd" class="retro-badge">
-            {{ t('Final tracks') }}
-          </span>
-          <span v-if="hasPlayerLevels" class="retro-badge">
-            {{ t('Player levels') }}
-          </span>
         </div>
 
         <div class="absolute right-2.5 top-2.5 z-20 flex gap-1">
@@ -210,7 +186,27 @@ function dotActive(index) {
             :style="{ width: `${progressPercent}%` }"
           />
         </div>
-      </component>
+      </Link>
+
+      <!-- Over the picture but outside its link, so the level menu can open without entering the room. -->
+      <div class="pointer-events-none absolute left-2.5 right-20 top-2.5 z-20 flex flex-wrap gap-1.5">
+        <span v-if="isPlaying" class="live-pill" :class="{ 'live-pill--hot': isPlayingWithPlayers }">
+          <span class="live-pill__dot" :class="{ 'live-pill__dot--hot': isPlayingWithPlayers }" aria-hidden="true" />
+          LIVE
+        </span>
+        <span v-else class="retro-badge">
+          {{ statusLabel }}
+        </span>
+        <span v-if="isNearEnd" class="retro-badge">
+          {{ t('Final tracks') }}
+        </span>
+        <span v-if="showsLevelMenu" class="pointer-events-auto contents">
+          <PlayerLevelMenu badge />
+        </span>
+        <span v-else-if="hasPlayerLevels" class="retro-badge">
+          {{ t('Player levels') }}
+        </span>
+      </div>
 
       <div class="game-card__deck flex flex-1 flex-col gap-3">
         <template v-if="isCatalog">
@@ -246,17 +242,12 @@ function dotActive(index) {
           <span v-for="index in visibleTrackDots" :key="`dot-${room.id}-${index}`" class="h-1 flex-1 transition-all duration-300" :class="[dotActive(index - 1) ? 'bg-white shadow-[0_0_6px_rgb(255_255_255/0.8)]' : dotFilled(index - 1) ? 'bg-white/50' : 'bg-white/15']" />
         </div>
 
-        <div v-if="choosingLevel" class="mt-auto space-y-2">
-          <p class="text-xs font-medium uppercase tracking-wider text-white/60">{{ t('Your level') }}</p>
-          <PlayerLevelPicker grid />
-        </div>
-
-        <component :is="asksLevel && !choosingLevel ? 'button' : Link" :type="asksLevel && !choosingLevel ? 'button' : undefined" :href="asksLevel && !choosingLevel ? undefined : roomHref" :prefetch="asksLevel && !choosingLevel ? undefined : 'hover'" :class="[ctaClass, { 'mt-auto': !choosingLevel }]" @click="asksLevel && !choosingLevel ? onEntryClick() : undefined">
+        <Link :href="roomHref" prefetch="hover" :class="[ctaClass, 'mt-auto']">
           {{ ctaLabel }}
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="h-4 w-4" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
           </svg>
-        </component>
+        </Link>
       </div>
     </div>
   </article>
