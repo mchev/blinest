@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Challenges\ChallengeHubController;
 use App\Http\Controllers\Challenges\ChallengePlayController;
+use App\Http\Controllers\Challenges\ChallengePracticeController;
 use App\Http\Controllers\Challenges\DailyChallengeController;
 use App\Http\Controllers\Challenges\DuelController;
 use Illuminate\Support\Facades\Route;
@@ -17,6 +18,8 @@ Route::middleware(['auth', 'logout.banned', 'not.guest'])->group(function () {
     Route::middleware('throttle:90,1,challenges-play')->group(function () {
         Route::post('challenges/{challenge}/question', [ChallengePlayController::class, 'question'])->name('challenges.question');
         Route::post('challenges/{challenge}/answer', [ChallengePlayController::class, 'answer'])->name('challenges.answer');
+        Route::post('challenges/{challenge}/practice/question', [ChallengePracticeController::class, 'question'])->name('challenges.practice.question');
+        Route::post('challenges/{challenge}/practice/answer', [ChallengePracticeController::class, 'answer'])->name('challenges.practice.answer');
     });
 
     Route::middleware('throttle:10,1,challenges-actions')->group(function () {

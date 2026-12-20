@@ -11,6 +11,8 @@ const props = defineProps({
   variant: { type: String, default: 'daily' },
   /** Score the player has to beat (duels), shown in the HUD. */
   target: { type: Number, default: null },
+  /** Replay for fun: served by the practice endpoints, nothing is recorded. */
+  practice: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['finished'])
@@ -38,6 +40,7 @@ const nextButton = ref(null)
 
 let deadline = 0
 let frame = null
+let shouldRestartPractice = props.practice
 
 const numberFormat = computed(() => new Intl.NumberFormat(document.documentElement.lang || undefined))
 const timerRatio = computed(() => (question.value ? remainingMs.value / question.value.duration_ms : 0))
@@ -93,7 +96,10 @@ async function loadQuestion() {
   errorMessage.value = null
 
   try {
-    const { data } = await axios.post(route('challenges.question', props.code))
+    const { data } = props.practice
+      ? await axios.post(route('challenges.practice.question', props.code), { restart: shouldRestartPractice })
+      : await axios.post(route('challenges.question', props.code))
+    shouldRestartPractice = false
     if (data.finished) {
       emit('finished', data.summary)
 
@@ -124,7 +130,7 @@ async function submit(choice) {
   stopTimer()
 
   try {
-    const { data } = await axios.post(route('challenges.answer', props.code), {
+    const { data } = await axios.post(route(props.practice ? 'challenges.practice.answer' : 'challenges.answer', props.code), {
       question: question.value.index,
       choice,
     })
@@ -187,7 +193,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="arena p-5 sm:p-8" :class="{ 'arena--duel': variant === 'duel' }" :aria-label="variant === 'duel' ? __('Duel') : __('Daily challenge')">
+  <section class="arena p-5 sm:p-8" :class="{ 'arena--duel': variant === 'duel' }" :aria-label="variant === 'duel' ? __('Duel') : practice ? __('Replay for fun') : __('Daily challenge')">
     <p class="sr-only" aria-live="polite" aria-atomic="true">{{ announcement }}</p>
 
     <!-- HUD -->
