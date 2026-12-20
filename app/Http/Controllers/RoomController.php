@@ -361,8 +361,10 @@ class RoomController extends Controller
         return Redirect::back()->with('success', __('Options updated'));
     }
 
-    public function destroy(Room $room)
+    public function destroy(Request $request, Room $room)
     {
+        abort_unless($request->user()->isRoomOwner($room) || $request->user()->isAdministrator(), 403);
+
         $room->deletePhoto();
         $room->moderators()->detach();
         $room->delete();
@@ -370,8 +372,10 @@ class RoomController extends Controller
         return Redirect::route('rooms.index')->with('success', __('Room deleted'));
     }
 
-    public function deletePicture(Room $room)
+    public function deletePicture(Request $request, Room $room)
     {
+        abort_unless($request->user()->hasRoomControl($room), 403);
+
         $room->deletePhoto();
 
         return Redirect::back()->with('success', __('Room picture deleted'));
