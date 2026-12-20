@@ -14,6 +14,7 @@ const form = useForm({
   name: props.answer_type.name,
   pronoun: props.answer_type.pronoun,
   svg_icon: props.answer_type.svg_icon,
+  position: props.answer_type.position,
 })
 
 const update = () => {
@@ -37,6 +38,7 @@ const destroy = () => {
         <div class="-mb-8 -mr-6 flex flex-wrap p-8">
           <text-input v-model="form.name" :error="form.errors.name" class="w-full pb-8 pr-6 lg:w-1/2" :label="__('Name')" />
           <text-input v-model="form.pronoun" :error="form.errors.pronoun" class="w-full pb-8 pr-6 lg:w-1/2" :label="__('Pronoun')" />
+          <text-input v-model="form.position" :error="form.errors.position" class="w-full pb-8 pr-6 lg:w-1/2" type="number" min="0" step="10" :label="__('Position')" />
           <textarea-input v-model="form.svg_icon" :error="form.errors.svg_icon" class="w-full pb-8 pr-6 lg:w-1/2" :label="__('SVG Icon')" />
           <span v-html="form.svg_icon" />
         </div>

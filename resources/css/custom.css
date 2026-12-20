@@ -572,8 +572,9 @@
     @apply border-white/20;
   }
 
+  /* Rounded like the card, so their backgrounds stay inside its border. */
   .retro-card__header {
-    @apply flex-shrink-0 border-b border-white/10 bg-brand-midnight/50 px-5 py-3 backdrop-blur-sm sm:px-6 sm:py-3.5;
+    @apply flex-shrink-0 rounded-t-[11px] border-b border-white/10 bg-brand-midnight/50 px-5 py-3 backdrop-blur-sm sm:px-6 sm:py-3.5;
   }
 
   .retro-card__body {
@@ -581,7 +582,7 @@
   }
 
   .retro-card__footer {
-    @apply border-t border-white/10 bg-brand-midnight/40 px-5 py-4 sm:px-6 sm:py-5;
+    @apply rounded-b-[11px] border-t border-white/10 bg-brand-midnight/40 px-5 py-4 sm:px-6 sm:py-5;
   }
 
   /* Room edit page: the section menu, a sticky bar of tabs on small screens, a sticky column on large ones. */
@@ -1107,6 +1108,10 @@
 
   .room-answer-chip__value {
     @apply font-semibold text-white;
+  }
+
+  .room-answer-chip__bonus {
+    @apply -mr-0.5 h-4 w-4 shrink-0 text-joy-coral;
   }
 
   /* One line under the input: this player's level and its assists, then the answers to find. */
@@ -2604,13 +2609,18 @@ body {
     background: repeating-radial-gradient(circle, rgb(255 255 255 / 0.07) 0 1px, transparent 1px 3px), radial-gradient(circle at 30% 25%, rgb(255 255 255 / 0.12), transparent 45%), rgb(12 12 22);
   }
 
+  /* An image keeps its own size when only its insets are set: the size centres it on the vinyl. */
   .track-card__artwork {
     @apply absolute rounded-full object-cover;
     inset: 16%;
+    width: 68%;
+    height: 68%;
   }
 
   .track-card__disc-wrap--small .track-card__artwork {
     inset: 12%;
+    width: 76%;
+    height: 76%;
   }
 
   .track-card__disc-hole {
@@ -2694,7 +2704,7 @@ body {
   }
 
   .track-answer__value {
-    @apply min-w-0 flex-1 truncate font-medium text-white/85;
+    @apply min-w-0 flex-1 break-words font-medium text-white/85;
   }
 
   .track-answer--missed .track-answer__value {

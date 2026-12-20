@@ -21,7 +21,8 @@ class AnswerTypeController extends Controller
     {
         return Inertia::render('Admin/AnswerTypes/Index', [
             'filters' => Request::all('search'),
-            'answer_types' => AnswerType::orderBy('name')
+            'answer_types' => AnswerType::orderBy('position')
+                ->orderBy('name')
                 ->filter(Request::only('search'))
                 ->paginate(5)
                 ->withQueryString(),
@@ -48,12 +49,14 @@ class AnswerTypeController extends Controller
     {
         Request::validate([
             'name' => ['required', 'max:50', Rule::unique('answer_types')],
+            'position' => ['nullable', 'integer', 'min:0'],
         ]);
 
         AnswerType::create([
             'name' => Request::get('name'),
             'pronoun' => Request::get('pronoun'),
             'svg_icon' => Request::get('svg_icon'),
+            'position' => (int) Request::get('position'),
         ]);
 
         return redirect()->route('admin.answer_types.index')->with('success', __('AnswerType created'));
@@ -85,6 +88,7 @@ class AnswerTypeController extends Controller
             'name' => ['required', 'max:50', Rule::unique('answer_types')->ignore($answerType->id)],
             'pronoun' => ['nullable'],
             'svg_icon' => ['nullable'],
+            'position' => ['required', 'integer', 'min:0'],
         ]));
 
         return redirect()->back()->with('success', __('AnswerType updated'));
