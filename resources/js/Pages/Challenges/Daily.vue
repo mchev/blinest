@@ -24,6 +24,8 @@ const audio = useChallengeAudio()
 
 const phase = ref(props.state === 'finished' ? 'finished' : 'intro')
 const finalSummary = ref(props.summary)
+const practiceSummary = ref(null)
+const practiceRun = ref(0)
 const resultsHeading = ref(null)
 
 const { label: nextChallengeIn } = useCountdown(
@@ -44,6 +46,12 @@ const highlights = computed(() => {
   ]
 })
 
+const practiceHighlights = computed(() => {
+  if (!finalSummary.value) return []
+
+  return [{ label: __('Official score'), value: new Intl.NumberFormat(page.props.locale).format(finalSummary.value.results.score), icon: null }]
+})
+
 const ruleItems = computed(() => [
   { icon: 'timer', color: 'var(--color-joy-mint)', title: __(':seconds seconds per excerpt', { seconds: props.rules.question_seconds }), text: __('Four choices, only one is right. No room for error.') },
   { icon: 'zap', color: 'var(--color-joy-gold)', title: __('Speed pays'), text: __('Up to +:speed points for a lightning answer.', { speed: props.rules.speed }) },
@@ -55,8 +63,23 @@ function start() {
   phase.value = 'playing'
 }
 
+function startPractice() {
+  audio.unlock()
+  practiceSummary.value = null
+  practiceRun.value++
+  phase.value = 'practicing'
+}
+
+function backToResults() {
+  practiceSummary.value = null
+}
+
 async function onFinished(summary) {
-  finalSummary.value = summary
+  if (phase.value === 'practicing') {
+    practiceSummary.value = summary
+  } else {
+    finalSummary.value = summary
+  }
   phase.value = 'finished'
   window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: no-preference)').matches ? 'smooth' : 'auto' })
   await nextTick()
@@ -128,6 +151,36 @@ async function onFinished(summary) {
       <!-- Playing -->
       <ChallengeArena v-else-if="phase === 'playing'" :code="challenge.code" :total="challenge.total" variant="daily" @finished="onFinished" />
 
+      <!-- Practice replay -->
+      <template v-else-if="phase === 'practicing'">
+        <p class="flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white/70" role="note">
+          <LucideIcon name="rematch" icon-class="h-4 w-4 shrink-0" />
+          {{ __('Replay for fun: this run does not count toward the ranking, streak or XP.') }}
+        </p>
+        <ChallengeArena :key="practiceRun" :code="challenge.code" :total="challenge.total" variant="daily" practice @finished="onFinished" />
+      </template>
+
+      <!-- Practice results -->
+      <template v-else-if="practiceSummary">
+        <h1 ref="resultsHeading" tabindex="-1" class="challenge-display focus:outline-none">
+          {{ __('Just for fun!') }}
+          <span class="mt-1 block text-base font-normal text-white/60">{{ __('This replay does not count toward the ranking, streak or XP.') }}</span>
+        </h1>
+
+        <ChallengeResults :key="`practice-${practiceRun}`" :results="practiceSummary.results" variant="daily" :kicker="__('Replay for fun · :date', { date: shortDate })" :highlights="practiceHighlights" :shareable="false" :share-title="__('Blinest daily challenge, :date', { date: shortDate })" :share-url="route('challenges.daily')">
+          <template #actions>
+            <button type="button" class="challenge-cta flex-1" @click="startPractice">
+              <LucideIcon name="rematch" icon-class="h-5 w-5" />
+              {{ __('Replay for fun') }}
+            </button>
+            <button type="button" class="challenge-ghost flex-1 !min-h-[52px] !rounded-2xl" @click="backToResults">
+              <LucideIcon name="trophy" icon-class="h-5 w-5" />
+              {{ __('Back to my results') }}
+            </button>
+          </template>
+        </ChallengeResults>
+      </template>
+
       <!-- Finished -->
       <template v-else-if="finalSummary">
         <h1 ref="resultsHeading" tabindex="-1" class="challenge-display focus:outline-none">
@@ -139,6 +192,10 @@ async function onFinished(summary) {
 
         <ChallengeResults :results="finalSummary.results" variant="daily" :kicker="__('Daily challenge of :date', { date: shortDate })" :highlights="highlights" :share-title="__('Blinest daily challenge, :date', { date: shortDate })" :share-line="`#${finalSummary.rank}/${finalSummary.players}`" :share-url="route('challenges.daily')">
           <template #actions>
+            <button type="button" class="challenge-ghost flex-1 !min-h-[52px] !rounded-2xl" @click="startPractice">
+              <LucideIcon name="rematch" icon-class="h-5 w-5" />
+              {{ __('Replay for fun') }}
+            </button>
             <Link :href="route('duels.store')" method="post" as="button" class="challenge-ghost flex-1 !min-h-[52px] !rounded-2xl">
               <LucideIcon name="swords" icon-class="h-5 w-5" />
               {{ __('Challenge someone') }}

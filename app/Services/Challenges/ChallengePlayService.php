@@ -87,11 +87,21 @@ class ChallengePlayService
             $attempt->update(['question_started_ms' => $this->nowMs()]);
         }
 
-        $question = $challenge->questions[$attempt->current_question];
-        $elapsedMs = $this->nowMs() - $attempt->question_started_ms;
+        return $this->questionPayload($challenge, $attempt->current_question, $attempt->question_started_ms);
+    }
+
+    /**
+     * What the client sees of a question: never the answer nor the track ids.
+     *
+     * @return array{index: int, total: int, preview_url: string|null, options: list<array{title: string, artist: string}>, remaining_ms: int, duration_ms: int}
+     */
+    public function questionPayload(Challenge $challenge, int $index, int $startedMs): array
+    {
+        $question = $challenge->questions[$index];
+        $elapsedMs = $this->nowMs() - $startedMs;
 
         return [
-            'index' => $attempt->current_question,
+            'index' => $index,
             'total' => $challenge->questionCount(),
             'preview_url' => Track::query()->find($question['track_id'])?->audio,
             'options' => collect($question['options'])
@@ -100,6 +110,16 @@ class ChallengePlayService
             'remaining_ms' => max(0, self::QUESTION_MS - $elapsedMs),
             'duration_ms' => self::QUESTION_MS,
         ];
+    }
+
+    public function isInTime(int $elapsedMs): bool
+    {
+        return $elapsedMs <= self::QUESTION_MS + self::GRACE_MS;
+    }
+
+    public function nowMs(): int
+    {
+        return (int) now()->getPreciseTimestamp(3);
     }
 
     /**
@@ -122,7 +142,7 @@ class ChallengePlayService
 
             $question = $challenge->questions[$questionIndex];
             $elapsedMs = max(0, $this->nowMs() - $lockedAttempt->question_started_ms);
-            $isInTime = $elapsedMs <= self::QUESTION_MS + self::GRACE_MS;
+            $isInTime = $this->isInTime($elapsedMs);
             $isCorrect = $isInTime && $choice === $question['answer'];
 
             $answers = $lockedAttempt->answers ?? [];
@@ -268,7 +288,7 @@ class ChallengePlayService
     /**
      * @param  array<int, array{correct: bool}>  $answers
      */
-    private function trailingCombo(array $answers): int
+    public function trailingCombo(array $answers): int
     {
         $combo = 0;
 
@@ -286,7 +306,7 @@ class ChallengePlayService
      * @param  array{track_id: int, answer: int, options: array<int, array{title: string, artist: string}>}  $question
      * @return array{title: string, artist: string, artwork_url: string|null}
      */
-    private function revealTrack(array $question): array
+    public function revealTrack(array $question): array
     {
         $correctOption = $question['options'][$question['answer']];
 
@@ -295,10 +315,5 @@ class ChallengePlayService
             'artist' => $correctOption['artist'],
             'artwork_url' => Track::query()->whereKey($question['track_id'])->value('artwork_url'),
         ];
-    }
-
-    private function nowMs(): int
-    {
-        return (int) now()->getPreciseTimestamp(3);
     }
 }
