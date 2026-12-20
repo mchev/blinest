@@ -15,6 +15,11 @@ const props = defineProps({
     type: Object,
     default: null,
   },
+  /** A small badge with the level alone (room cards), instead of the room header button. */
+  badge: {
+    type: Boolean,
+    default: false,
+  },
 })
 
 const { current, saving, choose } = usePlayerLevel()
@@ -129,10 +134,10 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <button :id="triggerId" ref="trigger" type="button" class="room-action-btn room-level-trigger" :class="{ 'room-action-btn--active': open }" aria-haspopup="menu" :aria-expanded="open" :commandfor="supportsInvokers ? menuId : undefined" :command="supportsInvokers ? 'toggle-popover' : undefined" :popovertarget="supportsInvokers ? undefined : menuId" @pointerdown="onTriggerPointerDown" @keydown="onTriggerKeydown">
-    <span class="room-level-trigger__label">{{ __('Your level') }}</span>
-    <span class="room-level-trigger__value">{{ __(currentLabel) }}</span>
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4 shrink-0 text-white/50 transition-transform" :class="{ 'rotate-180': open }" aria-hidden="true">
+  <button :id="triggerId" ref="trigger" type="button" :class="badge ? ['retro-badge room-level-badge', { 'room-level-badge--open': open }] : ['room-action-btn room-level-trigger', { 'room-action-btn--active': open }]" :aria-label="badge ? `${__('Your level')}: ${__(currentLabel)}` : undefined" aria-haspopup="menu" :aria-expanded="open" :commandfor="supportsInvokers ? menuId : undefined" :command="supportsInvokers ? 'toggle-popover' : undefined" :popovertarget="supportsInvokers ? undefined : menuId" @pointerdown="onTriggerPointerDown" @keydown="onTriggerKeydown">
+    <span v-if="!badge" class="room-level-trigger__label">{{ __('Your level') }}</span>
+    <span :class="badge ? undefined : 'room-level-trigger__value'">{{ __(currentLabel) }}</span>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="shrink-0 text-white/50 transition-transform" :class="[badge ? 'h-3.5 w-3.5' : 'h-4 w-4', { 'rotate-180': open }]" aria-hidden="true">
       <path fill-rule="evenodd" d="M5.22 8.22a.75.75 0 0 1 1.06 0L10 11.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 9.28a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd" />
     </svg>
   </button>
