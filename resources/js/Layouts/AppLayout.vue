@@ -24,7 +24,7 @@ const PublisherSlot = defineAsyncComponent({
         <Navbar />
         <div class="md:flex md:min-h-0 md:flex-grow md:overflow-x-clip">
           <Transition name="slide-right" appear>
-            <div v-if="$slots.default" class="flex min-h-0 flex-1 flex-col">
+            <div v-if="$slots.default" class="flex min-h-0 min-w-0 flex-1 flex-col">
               <main id="main-content" tabindex="-1" class="flex flex-1 flex-col justify-between px-4 py-4 pb-20 focus:outline-none md:px-12 md:pb-4 md:pt-6">
                 <flash-messages />
                 <slot />

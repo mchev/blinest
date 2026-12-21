@@ -37,6 +37,8 @@ const remainingMs = ref(0)
 const announcement = ref('')
 const choiceButtons = ref([])
 const nextButton = ref(null)
+const arena = ref(null)
+const fitHeight = ref(null)
 
 let deadline = 0
 let frame = null
@@ -54,6 +56,18 @@ const timerColor = computed(() => {
 const ringOffset = computed(() => RING_CIRCUMFERENCE * (1 - timerRatio.value))
 const currentIndex = computed(() => question.value?.index ?? outcomes.value.length)
 const isLastQuestion = computed(() => reveal.value?.finished === true)
+
+/** The whole game fits in the screen: from the arena's top to the bottom of the viewport (above the mobile nav bar). */
+const arenaStyle = computed(() => (fitHeight.value ? { height: `clamp(26rem, ${fitHeight.value}px, 48rem)` } : null))
+
+function measureFitHeight() {
+  if (!arena.value) return
+  const top = arena.value.getBoundingClientRect().top + window.scrollY
+  const bottomNav = document.querySelector('[data-mobile-bottom-nav]')
+  const bottomNavHeight = bottomNav && getComputedStyle(bottomNav).display !== 'none' ? bottomNav.offsetHeight : 0
+  const viewportHeight = window.visualViewport?.height ?? window.innerHeight
+  fitHeight.value = Math.floor(viewportHeight - top - bottomNavHeight - 12)
+}
 
 const breakdown = computed(() => {
   const parts = reveal.value?.breakdown
@@ -182,22 +196,28 @@ function onKeydown(event) {
 
 onMounted(() => {
   window.addEventListener('keydown', onKeydown)
+  window.scrollTo({ top: 0 })
+  measureFitHeight()
+  window.addEventListener('resize', measureFitHeight)
+  window.visualViewport?.addEventListener('resize', measureFitHeight)
   loadQuestion()
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown)
+  window.removeEventListener('resize', measureFitHeight)
+  window.visualViewport?.removeEventListener('resize', measureFitHeight)
   stopTimer()
   audio.stop()
 })
 </script>
 
 <template>
-  <section class="arena p-5 sm:p-8" :class="{ 'arena--duel': variant === 'duel' }" :aria-label="variant === 'duel' ? __('Duel') : practice ? __('Replay for fun') : __('Daily challenge')">
+  <section ref="arena" class="arena arena--fit" :class="{ 'arena--duel': variant === 'duel' }" :style="arenaStyle" :aria-label="variant === 'duel' ? __('Duel') : practice ? __('Replay for fun') : __('Daily challenge')">
     <p class="sr-only" aria-live="polite" aria-atomic="true">{{ announcement }}</p>
 
     <!-- HUD -->
-    <header class="flex flex-col gap-4">
+    <header class="flex shrink-0 flex-col gap-3">
       <div class="flex items-end justify-between gap-4">
         <div class="hud-stat">
           <span class="hud-stat__label">{{ __('Excerpt') }}</span>
@@ -219,64 +239,53 @@ onBeforeUnmount(() => {
       </div>
     </header>
 
-    <!-- Stage -->
-    <div class="mt-8 flex flex-col items-center gap-5">
-      <div class="vinyl-stage">
-        <template v-if="phase === 'reveal'">
-          <img v-if="reveal.track.artwork_url" :src="reveal.track.artwork_url" alt="" class="reveal-cover object-cover" />
-          <div v-else class="reveal-cover reveal-cover--fallback">
-            <LucideIcon name="music" icon-class="h-12 w-12" />
-          </div>
-        </template>
-        <template v-else>
-          <svg class="timer-ring" viewBox="0 0 100 100" aria-hidden="true" :style="{ '--timer-color': timerColor }">
-            <circle class="timer-ring__track" cx="50" cy="50" :r="RING_RADIUS" fill="none" stroke-width="3" />
-            <circle class="timer-ring__value" cx="50" cy="50" :r="RING_RADIUS" fill="none" stroke-width="3" stroke-linecap="round" :stroke-dasharray="RING_CIRCUMFERENCE" :stroke-dashoffset="ringOffset" />
-          </svg>
-          <div class="vinyl" :class="{ 'is-spinning': audio.isPlaying.value && phase === 'question' }">
-            <div class="vinyl__label" />
-          </div>
-          <span v-if="phase === 'question'" class="timer-count" role="timer" :aria-label="__(':seconds seconds left', { seconds: timerSeconds })">
-            <span aria-hidden="true">{{ timerSeconds }}s</span>
-          </span>
-        </template>
+    <!-- Stage: takes the room left, the record and the reveal shrink to fit it -->
+    <div class="arena-stage">
+      <div v-if="phase === 'error'" class="flex flex-col items-center gap-4 text-center" role="alert">
+        <p class="text-joy-coral">{{ errorMessage }}</p>
+        <button type="button" class="challenge-ghost" @click="loadQuestion">{{ __('Retry') }}</button>
       </div>
 
-      <div v-if="phase === 'question' || phase === 'reveal'" class="flex items-center gap-3">
-        <div class="equalizer" :class="{ 'is-playing': audio.isPlaying.value }" aria-hidden="true">
-          <span v-for="bar in 5" :key="bar" />
+      <div v-else-if="phase === 'reveal'" class="reveal-panel">
+        <img v-if="reveal.track.artwork_url" :src="reveal.track.artwork_url" alt="" class="reveal-cover object-cover" />
+        <div v-else class="reveal-cover reveal-cover--fallback">
+          <LucideIcon name="music" icon-class="h-10 w-10" />
         </div>
-        <button type="button" class="challenge-ghost !min-h-[36px] !px-3" :aria-label="audio.isPlaying.value ? __('Pause the excerpt') : __('Play the excerpt')" @click="audio.toggle()">
-          <LucideIcon :name="audio.isPlaying.value ? 'pause' : 'play'" icon-class="h-4 w-4" />
-        </button>
-        <button type="button" class="challenge-ghost !min-h-[36px] !px-3" :aria-pressed="audio.isMuted.value" :aria-label="audio.isMuted.value ? __('Unmute') : __('Mute')" @click="audio.toggleMute()">
-          <LucideIcon :name="audio.isMuted.value ? 'volume-off' : 'volume'" icon-class="h-4 w-4" />
-        </button>
+        <div class="reveal-text">
+          <p class="points-total" :class="{ 'points-total--miss': !reveal.correct }">
+            {{ reveal.correct ? `+${reveal.points}` : selectedChoice === null ? __("Time's up!") : __('Missed!') }}
+          </p>
+          <p class="reveal-track">
+            <span class="reveal-track__title">{{ reveal.track.title }}</span>
+            <span class="reveal-track__artist">{{ reveal.track.artist }}</span>
+          </p>
+          <ul v-if="breakdown.length" class="reveal-breakdown">
+            <li v-for="item in breakdown" :key="item.key" class="points-chip">
+              <LucideIcon :name="item.icon" icon-class="h-3.5 w-3.5" />
+              {{ item.label }} +{{ item.value }}
+            </li>
+          </ul>
+        </div>
       </div>
-      <p v-if="audio.isBlocked.value && phase === 'question'" class="text-sm text-joy-gold">{{ __('Your browser blocked the sound: press play.') }}</p>
 
-      <!-- Reveal -->
-      <div v-if="phase === 'reveal'" class="flex flex-col items-center gap-2 text-center">
-        <p class="points-total" :class="{ 'points-total--miss': !reveal.correct }">
-          {{ reveal.correct ? `+${reveal.points}` : selectedChoice === null ? __("Time's up!") : __('Missed!') }}
-        </p>
-        <p class="max-w-md text-lg font-semibold text-white">
-          {{ reveal.track.title }}
-          <span class="block text-base font-normal text-white/60">{{ reveal.track.artist }}</span>
-        </p>
-        <ul v-if="breakdown.length" class="mt-1 flex flex-wrap justify-center gap-2">
-          <li v-for="item in breakdown" :key="item.key" class="points-chip">
-            <LucideIcon :name="item.icon" icon-class="h-3.5 w-3.5" />
-            {{ item.label }} +{{ item.value }}
-          </li>
-        </ul>
+      <div v-else class="vinyl-stage">
+        <svg class="timer-ring" viewBox="0 0 100 100" aria-hidden="true" :style="{ '--timer-color': timerColor }">
+          <circle class="timer-ring__track" cx="50" cy="50" :r="RING_RADIUS" fill="none" stroke-width="3" />
+          <circle class="timer-ring__value" cx="50" cy="50" :r="RING_RADIUS" fill="none" stroke-width="3" stroke-linecap="round" :stroke-dasharray="RING_CIRCUMFERENCE" :stroke-dashoffset="ringOffset" />
+        </svg>
+        <div class="vinyl" :class="{ 'is-spinning': audio.isPlaying.value && phase === 'question' }">
+          <div class="vinyl__label" />
+        </div>
+        <span v-if="phase === 'question'" class="timer-count" role="timer" :aria-label="__(':seconds seconds left', { seconds: timerSeconds })">
+          <span aria-hidden="true">{{ timerSeconds }}s</span>
+        </span>
       </div>
     </div>
 
-    <!-- Answers -->
-    <div v-if="phase === 'question' || phase === 'reveal'" class="mt-8">
+    <!-- Answers: same height while loading, playing and revealing -->
+    <div class="shrink-0">
       <h2 class="sr-only">{{ __('Which track is it?') }}</h2>
-      <ul class="grid gap-3 sm:grid-cols-2">
+      <ul v-if="question && (phase === 'question' || phase === 'reveal')" class="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3">
         <li v-for="(option, index) in question.options" :key="`${question.index}-${index}`">
           <button :ref="(el) => (choiceButtons[index] = el)" type="button" class="choice" :class="choiceClass(index)" :disabled="phase !== 'question' || isSubmitting" @click="submit(index)">
             <span class="choice__key" aria-hidden="true">{{ CHOICE_KEYS[index] }}</span>
@@ -291,23 +300,32 @@ onBeforeUnmount(() => {
           </button>
         </li>
       </ul>
-      <p v-if="phase === 'question'" class="mt-4 hidden text-center text-xs text-white/45 sm:block">{{ __('Tip: answer with keys A, B, C, D or 1 to 4.') }}</p>
-
-      <div v-if="phase === 'reveal'" class="mt-6 flex justify-center">
-        <button ref="nextButton" type="button" class="challenge-cta w-full sm:w-auto" :class="{ 'challenge-cta--duel': variant === 'duel' }" @click="next">
-          {{ isLastQuestion ? __('See my results') : __('Next excerpt') }}
-          <LucideIcon name="arrow-right" icon-class="h-5 w-5" />
-        </button>
+      <div v-else class="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3" :aria-busy="phase === 'loading'">
+        <div v-for="placeholder in 4" :key="placeholder" class="choice choice--placeholder" :class="{ 'animate-pulse': phase === 'loading' }" />
       </div>
     </div>
 
-    <!-- Loading / error -->
-    <div v-if="phase === 'loading'" class="mt-8 grid gap-3 sm:grid-cols-2" aria-busy="true">
-      <div v-for="placeholder in 4" :key="placeholder" class="h-[4.25rem] animate-pulse rounded-2xl bg-white/5" />
-    </div>
-    <div v-if="phase === 'error'" class="mt-8 flex flex-col items-center gap-4 text-center" role="alert">
-      <p class="text-joy-coral">{{ errorMessage }}</p>
-      <button type="button" class="challenge-ghost" @click="loadQuestion">{{ __('Retry') }}</button>
+    <!-- Controls: always there, so nothing moves when the answer shows -->
+    <div class="arena-actions">
+      <div v-if="phase === 'question' || phase === 'reveal'" class="flex shrink-0 items-center gap-2">
+        <div class="equalizer max-sm:hidden" :class="{ 'is-playing': audio.isPlaying.value }" aria-hidden="true">
+          <span v-for="bar in 5" :key="bar" />
+        </div>
+        <button type="button" class="challenge-ghost !min-h-[40px] !px-3" :aria-label="audio.isPlaying.value ? __('Pause the excerpt') : __('Play the excerpt')" @click="audio.toggle()">
+          <LucideIcon :name="audio.isPlaying.value ? 'pause' : 'play'" icon-class="h-4 w-4" />
+        </button>
+        <button type="button" class="challenge-ghost !min-h-[40px] !px-3" :aria-pressed="audio.isMuted.value" :aria-label="audio.isMuted.value ? __('Unmute') : __('Mute')" @click="audio.toggleMute()">
+          <LucideIcon :name="audio.isMuted.value ? 'volume-off' : 'volume'" icon-class="h-4 w-4" />
+        </button>
+      </div>
+      <div class="flex min-w-0 flex-1 justify-end">
+        <button v-if="phase === 'reveal'" ref="nextButton" type="button" class="challenge-cta w-full sm:w-auto" :class="{ 'challenge-cta--duel': variant === 'duel' }" @click="next">
+          {{ isLastQuestion ? __('See my results') : __('Next excerpt') }}
+          <LucideIcon name="arrow-right" icon-class="h-5 w-5" />
+        </button>
+        <p v-else-if="audio.isBlocked.value && phase === 'question'" class="text-right text-sm text-joy-gold">{{ __('Your browser blocked the sound: press play.') }}</p>
+        <p v-else-if="phase === 'question'" class="hidden text-right text-xs text-white/45 sm:block">{{ __('Tip: answer with keys A, B, C, D or 1 to 4.') }}</p>
+      </div>
     </div>
   </section>
 </template>

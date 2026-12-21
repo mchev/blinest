@@ -54,6 +54,154 @@
     background-image: linear-gradient(100deg, rgb(var(--color-joy-mint)), rgb(var(--color-joy-violet)) 60%, rgb(var(--color-joy-coral)));
   }
 
+  /* ── Playing: the arena fits the screen, its stage takes the height left ── */
+  .arena--fit {
+    @apply flex flex-col gap-2 p-3 sm:gap-4 sm:p-6;
+    min-height: 20rem;
+  }
+
+  .arena-stage {
+    @apply grid min-h-0 flex-1 place-items-center;
+    container-type: size;
+  }
+
+  .arena-stage .vinyl-stage {
+    width: min(16rem, 80cqw, calc(100cqh - 1rem));
+  }
+
+  .reveal-panel {
+    @apply flex h-full w-full min-w-0 flex-col items-center justify-center gap-2 text-center;
+  }
+
+  .reveal-panel .reveal-cover {
+    flex-shrink: 0;
+    width: min(12rem, 60cqw, calc(100cqh - 9.5rem));
+  }
+
+  .reveal-text {
+    @apply flex w-full min-w-0 max-w-md flex-col items-center gap-1.5;
+  }
+
+  .reveal-panel .points-total {
+    @apply text-4xl leading-none;
+  }
+
+  .reveal-track {
+    @apply w-full min-w-0 text-base font-semibold text-white sm:text-lg;
+  }
+
+  .reveal-track__title,
+  .reveal-track__artist {
+    @apply block truncate;
+  }
+
+  .reveal-track__artist {
+    @apply text-sm font-normal text-white/60 sm:text-base;
+  }
+
+  .reveal-breakdown {
+    @apply flex flex-wrap justify-center gap-2;
+  }
+
+  /* Short stage: the artwork moves beside the text, the breakdown goes. */
+  @container (max-height: 16rem) {
+    .reveal-panel {
+      @apply flex-row gap-4 text-left;
+    }
+
+    .reveal-panel .reveal-cover {
+      width: min(7rem, 35cqw, calc(100cqh - 0.5rem));
+    }
+
+    .reveal-text {
+      @apply flex-1 items-start;
+    }
+
+    .reveal-breakdown {
+      display: none;
+    }
+  }
+
+  /* Tiny stage (small phones): no artwork, no record, just the timer and the answer. */
+  @container (max-height: 4.5rem) {
+    .reveal-panel .reveal-cover,
+    .arena-stage .timer-ring,
+    .arena-stage .vinyl {
+      display: none;
+    }
+
+    .reveal-text {
+      @apply flex-row items-center gap-3;
+    }
+
+    .reveal-panel .points-total {
+      @apply text-2xl;
+    }
+
+    .arena-stage .vinyl-stage {
+      width: auto;
+      aspect-ratio: auto;
+    }
+
+    .arena-stage .timer-count {
+      @apply static translate-x-0 text-xl;
+    }
+  }
+
+  .arena-actions {
+    @apply flex min-h-[48px] shrink-0 items-center gap-3 sm:min-h-[52px];
+  }
+
+  .arena-actions .challenge-cta {
+    @apply max-sm:min-h-[48px];
+  }
+
+  /* Compact answers and HUD on phones and short screens */
+  @media (max-width: 639px), (max-height: 760px) {
+    .arena--fit .choice {
+      @apply min-h-[3rem] gap-2.5 py-1.5;
+    }
+
+    .arena--fit .choice__key {
+      @apply h-7 w-7;
+    }
+
+    .arena--fit .choice__title {
+      @apply text-sm;
+    }
+
+    .arena--fit .choice__artist {
+      @apply text-xs;
+    }
+
+    .arena--fit .hud-stat__value {
+      @apply text-xl;
+    }
+  }
+
+  /* Very short screens (small phones with the browser bars): every pixel goes to the stage. */
+  @media (max-height: 600px) {
+    .arena--fit header {
+      @apply gap-1.5;
+    }
+
+    .arena--fit .hud-stat__label {
+      @apply sr-only;
+    }
+
+    .arena--fit .choice {
+      @apply min-h-[2.75rem] py-1;
+    }
+  }
+
+  .reveal-panel .points-total {
+    white-space: nowrap;
+  }
+
+  .choice--placeholder {
+    @apply border-white/5 bg-white/5;
+  }
+
   /* ── Vinyl + timer ring ── */
   .vinyl-stage {
     @apply relative mx-auto grid place-items-center;

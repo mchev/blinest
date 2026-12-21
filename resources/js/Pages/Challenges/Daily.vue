@@ -89,8 +89,8 @@ async function onFinished(summary) {
 
 <template>
   <AppLayout>
-    <div class="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-8">
-      <Link :href="route('challenges.index')" class="inline-flex w-fit items-center gap-2 text-sm text-white/60 transition hover:text-white">
+    <div class="mx-auto flex max-w-3xl flex-col" :class="phase === 'playing' || phase === 'practicing' ? 'gap-3 sm:px-4 sm:py-2' : 'gap-6 px-4 py-8'">
+      <Link :href="route('challenges.index')" :class="{ 'max-sm:hidden': phase === 'playing' || phase === 'practicing' }" class="inline-flex w-fit items-center gap-2 text-sm text-white/60 transition hover:text-white">
         <LucideIcon name="arrow-right" icon-class="h-4 w-4 rotate-180" />
         {{ __('Challenges') }}
       </Link>
@@ -153,7 +153,7 @@ async function onFinished(summary) {
 
       <!-- Practice replay -->
       <template v-else-if="phase === 'practicing'">
-        <p class="flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white/70" role="note">
+        <p class="flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white/70 max-sm:py-2 max-sm:text-xs" role="note">
           <LucideIcon name="rematch" icon-class="h-4 w-4 shrink-0" />
           {{ __('Replay for fun: this run does not count toward the ranking, streak or XP.') }}
         </p>

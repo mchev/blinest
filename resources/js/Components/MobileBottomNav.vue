@@ -9,7 +9,7 @@ const user = usePage().props.auth?.user
 </script>
 
 <template>
-  <nav class="surface-nav safe-area-inset-bottom fixed bottom-0 left-0 right-0 z-50 border-t md:hidden">
+  <nav data-mobile-bottom-nav class="surface-nav safe-area-inset-bottom fixed bottom-0 left-0 right-0 z-50 border-t md:hidden">
     <div class="flex items-center justify-evenly px-2 py-3">
       <Link :href="route('home')" :title="__('Home')" class="flex min-w-0 flex-1 items-center justify-center px-2 py-2">
         <div class="retro-icon-btn">
