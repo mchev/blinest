@@ -12,7 +12,8 @@ Schedule::command('cache:prune-stale-tags')->hourly();
 Schedule::command('queue:prune-failed --hours=168')->weekly();
 
 // Get the top 10 users for the past 7 days and cache it
-Schedule::command('topusers:weekly')->dailyAt('10:00')->emailOutputOnFailure(config('app.admin_email'));
+Schedule::command('topusers:weekly')->hourly()->emailOutputOnFailure(config('app.admin_email'));
+Schedule::command('challenges:send-daily-reminders')->dailyAt('18:00')->withoutOverlapping()->emailOutputOnFailure(config('app.admin_email'));
 
 // Clean created rounds with no scores
 Schedule::command('rounds:clean')->dailyAt('04:00')->emailOutputOnFailure(config('app.admin_email'));

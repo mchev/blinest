@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\MinigameScore;
 use App\Models\Room;
 use App\Models\Round;
+use App\Models\RoundStanding;
 use App\Models\User;
 use App\Services\Minigames\MinigameScoreService;
 use Illuminate\Http\Request;
@@ -38,6 +39,70 @@ class HomeCatalogService
     }
 
     /**
+     * The rooms the player played in last, most recent first, so they can go back in from the home page.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function recentRooms(?User $user, int $limit = 4): array
+    {
+        if ($user === null) {
+            return [];
+        }
+
+        $roomIds = RoundStanding::query()
+            ->where('user_id', $user->id)
+            ->selectRaw('room_id, MAX(created_at) as last_played_at')
+            ->groupBy('room_id')
+            ->orderByDesc('last_played_at')
+            ->limit($limit * 2)
+            ->pluck('room_id')
+            ->all();
+
+        if ($roomIds === []) {
+            return [];
+        }
+
+        $roomsById = Room::query()
+            ->whereIn('id', $roomIds)
+            ->withoutBannedOwner()
+            ->with(['owner', 'category:id,name'])
+            ->withCount('rounds')
+            ->get()
+            ->keyBy('id');
+
+        $rooms = collect($roomIds)
+            ->map(fn (int $id) => $roomsById->get($id))
+            ->filter()
+            ->take($limit)
+            ->map(fn (Room $room) => $this->mapRoomForHomepage($room))
+            ->values()
+            ->all();
+
+        return $this->overlayLiveRoomState(
+            $this->applyPresenceCounts($rooms),
+        );
+    }
+
+    /**
+     * The official room to drop a player into: the busiest one, or the first of the catalog when nobody is playing.
+     */
+    public function quickPlayRoomId(): ?int
+    {
+        $hiddenCategoryIds = config('blinest.homepage_hidden_category_ids', []);
+
+        $rooms = collect($this->officialRoomIndex())
+            ->reject(fn (array $row) => in_array($row['category_id'] ?? null, $hiddenCategoryIds, true))
+            ->values();
+
+        $busiest = $rooms
+            ->filter(fn (array $row) => $row['subscriptions'] > 0)
+            ->sortByDesc(fn (array $row) => [$row['subscriptions'], $row['is_playing'] ? 1 : 0])
+            ->first();
+
+        return ($busiest ?? $rooms->first())['id'] ?? null;
+    }
+
+    /**
      * @return list<array{id: int, name: string, rooms_count: int}>
      */
     public function publicCategories(): array
@@ -65,6 +130,7 @@ class HomeCatalogService
         $rooms = Room::query()
             ->whereHas('playlists')
             ->whereNull('password')
+            ->withoutBannedOwner()
             ->filter($request->only('search'))
             ->with('owner')
             ->withCount('rounds')
@@ -387,6 +453,7 @@ class HomeCatalogService
             return Room::query()
                 ->isPrivate()
                 ->whereNull('password')
+                ->withoutBannedOwner()
                 ->orderBy('id')
                 ->pluck('id')
                 ->all();
@@ -459,6 +526,7 @@ class HomeCatalogService
 
         $rooms = $user->bookmarkedRooms()
             ->whereNull('password')
+            ->withoutBannedOwner()
             ->with(['owner', 'category:id,name'])
             ->withCount('rounds')
             ->orderByDesc('bookmarks.created_at')
@@ -528,6 +596,7 @@ class HomeCatalogService
             return Room::query()
                 ->isPublic()
                 ->whereNull('password')
+                ->withoutBannedOwner()
                 ->with(['owner', 'category:id,name'])
                 ->withCount('rounds')
                 ->orderByDesc('is_playing')
@@ -740,7 +809,7 @@ class HomeCatalogService
     {
         return Category::query()
             ->whereHas('rooms', function ($query) use ($isPublic) {
-                $query->whereNull('password');
+                $query->whereNull('password')->withoutBannedOwner();
 
                 if ($isPublic) {
                     $query->isPublic();
@@ -749,7 +818,7 @@ class HomeCatalogService
                 }
             })
             ->withCount(['rooms' => function ($query) use ($isPublic) {
-                $query->whereNull('password');
+                $query->whereNull('password')->withoutBannedOwner();
 
                 if ($isPublic) {
                     $query->isPublic();

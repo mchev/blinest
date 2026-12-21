@@ -428,6 +428,10 @@
   }
 
   /* ── Home weekly podium (sidebar) ── */
+  .home-weekly-me {
+    @apply mt-3 rounded-lg border border-brand-accent/25 bg-brand-accent/10 px-3 py-2 text-xs leading-relaxed text-white/80;
+  }
+
   .home-weekly-podium {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr) minmax(0, 1fr);

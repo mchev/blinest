@@ -10,6 +10,8 @@ class GuestJoinController extends Controller
 {
     public function __invoke(Room $room, GuestAuthService $guestAuth): RedirectResponse
     {
+        abort_if($room->hasBannedOwner(), 404);
+
         $guestAuth->ensureGuestSession();
 
         return redirect()->route('rooms.show', $room->slug);

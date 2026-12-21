@@ -81,4 +81,11 @@ return [
         'There are surely other ideas to explore.',
     ],
 
+    'daily_reminder_subject' => 'Today\'s blind test is waiting for you',
+    'daily_reminder_title' => 'Hi :name!',
+    'daily_reminder_intro' => 'Today\'s daily challenge is out, and you have not played it yet. One try, a few excerpts, the whole community on the same tracks.',
+    'daily_reminder_streak' => 'Your :count-day streak ends at midnight: one game keeps it going.',
+    'daily_reminder_action' => 'Play the daily challenge',
+    'daily_reminder_unsubscribe' => 'You get this email because you asked for the daily reminder. Stop the reminders: :url',
+
 ];

@@ -98,4 +98,11 @@ return [
         'La musique est une exploration, continue d\'essayer !',
     ],
 
+    'daily_reminder_subject' => 'Le blind test du jour t\'attend',
+    'daily_reminder_title' => 'Salut :name !',
+    'daily_reminder_intro' => 'Le défi du jour est en ligne et tu ne l\'as pas encore joué. Un seul essai, quelques extraits, toute la communauté sur les mêmes morceaux.',
+    'daily_reminder_streak' => 'Ta série de :count jours s\'arrête à minuit : une partie suffit pour la garder.',
+    'daily_reminder_action' => 'Jouer le défi du jour',
+    'daily_reminder_unsubscribe' => 'Tu reçois cet e-mail parce que tu as demandé le rappel quotidien. Arrêter les rappels : :url',
+
 ];

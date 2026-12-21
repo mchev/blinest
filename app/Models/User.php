@@ -44,6 +44,7 @@ class User extends Authenticatable
         'guest_token',
         'show_donation_history_on_profile',
         'player_level',
+        'daily_reminder_locale',
     ];
 
     /**
@@ -343,6 +344,14 @@ class User extends Authenticatable
     public function isAdministrator()
     {
         return $this->is_administrator;
+    }
+
+    /**
+     * The player asked for the daily challenge reminder email.
+     */
+    public function wantsDailyReminder(): bool
+    {
+        return $this->daily_reminder_locale !== null;
     }
 
     public function isGuest(): bool

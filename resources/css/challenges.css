@@ -469,6 +469,16 @@
     @apply inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-xs font-semibold tabular-nums text-white/85;
   }
 
+  .mode-reminder-toggle {
+    @apply inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-xs font-semibold text-white/60 transition-colors hover:text-white disabled:opacity-60;
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50;
+  }
+
+  /* The daily streak is about to be lost: a warmer edge, no motion. */
+  .mode-card--urgent {
+    border-color: rgb(var(--color-joy-coral) / 0.45);
+  }
+
   .mode-card__pill--alert {
     background: rgb(var(--color-joy-gold) / 0.2);
     color: rgb(var(--color-joy-gold));

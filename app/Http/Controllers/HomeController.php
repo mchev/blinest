@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Console\Commands\WeeklyTopUsers;
 use App\Seo\HomeHead;
 use App\Seo\SeoLandingHtml;
 use App\Services\Challenges\ChallengeTeaser;
@@ -23,6 +24,11 @@ class HomeController extends Controller
 
     public function index(Request $request)
     {
+        // Later catalog pages are only loaded by the "load more" requests: a page opened directly starts from the first one.
+        if (! $request->inertia() && $request->has('catalog')) {
+            return redirect()->route('home', $request->except('catalog'), 301);
+        }
+
         if ($request->filled('search')) {
             $this->homeHead->applyForSearch();
 
@@ -47,6 +53,10 @@ class HomeController extends Controller
             'weekly_top_users' => fn () => $this->donationGoal->annotateSupporterStatus(
                 Cache::get('weekly-top-10-users', []) ?? [],
             ),
+            'weekly_rank' => fn () => $request->user()
+                ? (Cache::get(WeeklyTopUsers::RANKS_CACHE_KEY, [])[$request->user()->id] ?? null)
+                : null,
+            'recent_rooms' => fn () => $this->homeCatalog->recentRooms($request->user()),
             'challenge_teaser' => Inertia::defer(fn () => $this->challengeTeaser->for($request->user())),
             'public_categories' => fn () => $this->homeCatalog->publicCategories(),
             'community_categories' => fn () => $this->homeCatalog->communityCategories(),

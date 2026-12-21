@@ -17,6 +17,10 @@ defineProps({
     type: Array,
     default: () => [],
   },
+  weeklyRank: {
+    type: Object,
+    default: null,
+  },
 })
 
 const page = usePage()
@@ -32,7 +36,7 @@ const { isSnowing, toggleSnow } = useHolidaySnow()
       </div>
 
       <HomeSidebarSection v-if="weeklyTopUsers && weeklyTopUsers.length" :kicker="__('Ranking')" :title="__('Top 10 of the week')">
-        <TopPlayers :list="weeklyTopUsers" embedded />
+        <TopPlayers :list="weeklyTopUsers" :my-rank="weeklyRank" :shows-my-rank="Boolean(user)" embedded />
       </HomeSidebarSection>
 
       <HomeSidebarSection :kicker="__('Play')" :title="__('Quick Links')">

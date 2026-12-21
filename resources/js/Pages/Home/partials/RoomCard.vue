@@ -36,6 +36,9 @@ function t(key, replace = {}) {
 
 const cardRef = ref(null)
 
+/** A photo that fails to load falls back to the generated poster instead of showing its alt text. */
+const photoFailed = ref(false)
+
 const { memberCount, isPlaying, currentTrackIndex, tracksByRound, progressPercent, isNearEnd, cardState, memberCountBump, visibleTrackDots } = useRoomPublicChannel(props.room, cardRef)
 
 const statusLabel = computed(() => {
@@ -52,6 +55,12 @@ const statusLabel = computed(() => {
       return t('Open room')
   }
 })
+
+/** An open room waiting for players is the usual case: its badge would say nothing the card does not. */
+const showsStatusBadge = computed(() => cardState.value !== 'lobby')
+
+/** On small screens the catalog card is a link on its own; the button stays only when a game is on. */
+const hidesCtaOnMobile = computed(() => isCatalog.value && !isPlaying.value)
 
 const ctaLabel = computed(() => {
   switch (cardState.value) {
@@ -132,7 +141,7 @@ function dotActive(index) {
   <article ref="cardRef" class="group flex h-full w-full flex-col">
     <div class="game-card flex h-full flex-col" :class="{ 'game-card--featured': isFeatured, 'game-card--live': isPlayingEmpty, 'game-card--hot': isPlayingWithPlayers }">
       <Link :href="roomHref" :rel="isPrivateRoom ? 'nofollow' : undefined" prefetch="hover" class="relative block aspect-[16/9] w-full overflow-hidden text-left">
-        <img v-if="hasCustomPhoto" :src="room.photo" :alt="room.name" class="h-full w-full object-cover transition-transform duration-700 motion-safe:group-hover:scale-105" loading="lazy" />
+        <img v-if="hasCustomPhoto && !photoFailed" :src="room.photo" @error="photoFailed = true" :alt="room.name" class="h-full w-full object-cover transition-transform duration-700 motion-safe:group-hover:scale-105" loading="lazy" />
         <div v-else class="flex h-full w-full items-center justify-center bg-gradient-to-br transition-transform duration-700 motion-safe:group-hover:scale-105" :class="posterGradient" aria-hidden="true">
           <span class="game-card__poster-grid" aria-hidden="true" />
           <span class="select-none text-5xl font-black tracking-tighter text-white/[0.07] sm:text-6xl">
@@ -197,7 +206,7 @@ function dotActive(index) {
           <span class="live-pill__dot" :class="{ 'live-pill__dot--hot': isPlayingWithPlayers }" aria-hidden="true" />
           LIVE
         </span>
-        <span v-else class="retro-badge">
+        <span v-else-if="showsStatusBadge" class="retro-badge">
           {{ statusLabel }}
         </span>
         <span v-if="isFeatured" class="retro-badge retro-badge--featured">
@@ -219,10 +228,10 @@ function dotActive(index) {
         <template v-if="isCatalog">
           <div class="min-w-0">
             <h3 class="truncate text-sm font-bold text-white sm:text-base" :title="room.name">
-              {{ room.name }}
+              <Link :href="roomHref" :rel="isPrivateRoom ? 'nofollow' : undefined" class="hover:text-white/85">{{ room.name }}</Link>
             </h3>
             <div class="game-card__stats">
-              <span class="retro-stat retro-stat--card" :class="{ 'scale-110': memberCountBump }" :aria-label="onlineStatLabel" :title="onlineStatLabel">
+              <span v-if="memberCount > 0" class="retro-stat retro-stat--card" :class="{ 'scale-110': memberCountBump }" :aria-label="onlineStatLabel" :title="onlineStatLabel">
                 <Icon name="users" class="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span class="tabular-nums">{{ memberCount }}</span>
               </span>
@@ -245,7 +254,7 @@ function dotActive(index) {
           <span v-for="index in visibleTrackDots" :key="`dot-${room.id}-${index}`" class="h-1 flex-1 transition-all duration-300" :class="[dotActive(index - 1) ? 'bg-white shadow-[0_0_6px_rgb(255_255_255/0.8)]' : dotFilled(index - 1) ? 'bg-white/50' : 'bg-white/15']" />
         </div>
 
-        <Link :href="roomHref" prefetch="hover" :class="[ctaClass, 'mt-auto']">
+        <Link :href="roomHref" prefetch="hover" :class="[ctaClass, 'mt-auto', { 'max-sm:hidden': hidesCtaOnMobile }]">
           {{ ctaLabel }}
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="h-4 w-4" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />

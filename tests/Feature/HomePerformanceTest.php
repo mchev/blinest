@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\Category;
 use App\Models\Playlist;
 use App\Models\Room;
@@ -441,15 +442,26 @@ class HomePerformanceTest extends TestCase
                 ->where('catalog_items.total', 20)
                 ->where('catalog_items.last_page', 2));
 
-        $this->get(route('home', ['tab' => 'community', 'catalog' => 2]))
+        $version = app(HandleInertiaRequests::class)->version(request());
+
+        $this->withHeaders(['X-Inertia' => 'true', 'X-Inertia-Version' => (string) $version])
+            ->get(route('home', ['tab' => 'community', 'catalog' => 2]))
             ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->has('catalog_items.data', 4));
+            ->assertJsonCount(4, 'props.catalog_items.data');
+
+        $this->flushHeaders();
 
         $this->get(route('home', ['tab' => 'community', 'category_id' => $category->id]))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('catalog_items.total', 20));
+    }
+
+    public function test_opening_a_later_catalog_page_directly_redirects_to_the_first_page(): void
+    {
+        $this->get(route('home', ['tab' => 'official', 'catalog' => 2]))
+            ->assertRedirect(route('home', ['tab' => 'official']))
+            ->assertStatus(301);
     }
 
     public function test_homepage_filters_catalog_by_multiple_category_ids(): void

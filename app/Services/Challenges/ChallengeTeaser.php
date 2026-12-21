@@ -42,6 +42,7 @@ class ChallengeTeaser
                 'resets_at' => today()->addDay()->toIso8601String(),
             ],
             'streak' => $canPlay ? $this->dailyChallenges->streakFor($user) : 0,
+            'reminder_enabled' => $canPlay && $user->wantsDailyReminder(),
             'duels_waiting' => $canPlay ? $this->duelsWaitingFor($user) : 0,
         ];
     }

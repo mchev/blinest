@@ -5,6 +5,7 @@ import axios from 'axios'
 import debounce from 'lodash/debounce'
 import Card from '@/Components/Card.vue'
 import Icon from '@/Components/Icon.vue'
+import DialogModal from '@/Components/DialogModal.vue'
 
 const props = defineProps({
   room: {
@@ -15,6 +16,11 @@ const props = defineProps({
   canManage: {
     type: Boolean,
     default: false,
+  },
+  /** The room's playlists the player moderates without owning them: offered when they leave the room. */
+  leavablePlaylists: {
+    type: Array,
+    default: () => [],
   },
 })
 
@@ -66,13 +72,33 @@ const attach = (candidate) => {
   )
 }
 
-const detach = (moderator) => {
+const showsLeaveDialog = ref(false)
+const playlistIdsToLeave = ref([])
+
+const detach = (moderator, playlistIds = []) => {
   router.delete(route('rooms.moderators.detach', props.room.id), {
-    data: { user_id: moderator.id },
+    data: { user_id: moderator.id, playlist_ids: playlistIds },
     ...reloadOptions(moderator),
     // Leaving the moderators: this page is no longer theirs.
     onSuccess: () => (moderator.id === user.id ? router.visit(route('rooms.index')) : null),
   })
+}
+
+/** Leaving the room: when the player also moderates some of its playlists, ask first whether to leave them too. */
+const onRemove = (moderator) => {
+  if (moderator.id === user.id && props.leavablePlaylists.length) {
+    playlistIdsToLeave.value = props.leavablePlaylists.map((playlist) => playlist.id)
+    showsLeaveDialog.value = true
+
+    return
+  }
+
+  detach(moderator)
+}
+
+const leaveRoom = () => {
+  showsLeaveDialog.value = false
+  detach({ id: user.id }, playlistIdsToLeave.value)
 }
 
 const canRemove = (moderator) => moderator.id !== props.room.user_id && (props.canManage || moderator.id === user.id)
@@ -91,7 +117,7 @@ const canRemove = (moderator) => moderator.id !== props.room.user_id && (props.c
         <img v-if="moderator.photo" class="h-8 w-8 shrink-0 rounded-full object-cover" :src="moderator.photo" alt="" />
         <span class="min-w-0 flex-1 truncate font-medium text-white">{{ moderator.name }}</span>
         <span v-if="moderator.id === room.user_id" class="rounded-full bg-white/10 px-2 py-0.5 text-xs font-semibold text-white/70">{{ __('Owner') }}</span>
-        <button v-else-if="canRemove(moderator)" type="button" class="rounded-md px-2.5 py-1 text-sm font-medium text-red-400 transition-colors hover:bg-red-500/10 hover:text-red-300 disabled:opacity-50" :disabled="pendingId === moderator.id" @click="detach(moderator)">
+        <button v-else-if="canRemove(moderator)" type="button" class="rounded-md px-2.5 py-1 text-sm font-medium text-red-400 transition-colors hover:bg-red-500/10 hover:text-red-300 disabled:opacity-50" :disabled="pendingId === moderator.id" @click="onRemove(moderator)">
           {{ moderator.id === user.id ? __('Quit') : __('Remove') }}
         </button>
       </li>
@@ -115,4 +141,27 @@ const canRemove = (moderator) => moderator.id !== props.room.user_id && (props.c
       <p v-else-if="search.trim() && !searching" class="mt-2 text-sm text-white/50">{{ __('No player found') }}</p>
     </div>
   </Card>
+
+  <DialogModal :show="showsLeaveDialog" max-width="md" @close="showsLeaveDialog = false">
+    <template #title>{{ __('Leave this room') }}</template>
+    <template #content>
+      <p class="mb-3 text-sm">{{ __('You also moderate playlists of this room. Leave them too?') }}</p>
+      <ul class="space-y-2">
+        <li v-for="playlist in leavablePlaylists" :key="playlist.id">
+          <label class="flex cursor-pointer items-center gap-2 text-sm text-white">
+            <input v-model="playlistIdsToLeave" type="checkbox" class="rounded border-white/20 bg-black/30 text-brand-accent focus:ring-brand-accent/30" :value="playlist.id" />
+            {{ playlist.name }}
+          </label>
+        </li>
+      </ul>
+    </template>
+    <template #footer>
+      <div class="flex justify-end gap-3">
+        <button type="button" class="game-btn-secondary !min-h-[40px]" @click="showsLeaveDialog = false">{{ __('Cancel') }}</button>
+        <button type="button" class="game-btn-play-live !min-h-[40px] !w-auto !px-5 !text-xs" @click="leaveRoom">
+          {{ playlistIdsToLeave.length ? __('Leave the room and these playlists') : __('Leave the room only') }}
+        </button>
+      </div>
+    </template>
+  </DialogModal>
 </template>

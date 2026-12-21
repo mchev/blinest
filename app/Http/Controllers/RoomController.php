@@ -7,6 +7,7 @@ use App\Events\RoomState as RoomStateEvent;
 use App\Jobs\StartRound;
 use App\Jobs\UpdateUserLevel;
 use App\Models\Category;
+use App\Models\Playlist;
 use App\Models\Room;
 use App\Models\Track;
 use App\Models\User;
@@ -85,6 +86,11 @@ class RoomController extends Controller
     {
         // Return 404 if room is deleted
         if ($room->trashed()) {
+            abort(404);
+        }
+
+        // A banned player's rooms cannot be played; administrators still open them.
+        if ($room->hasBannedOwner() && ! $request->user()?->isAdministrator()) {
             abort(404);
         }
 
@@ -196,6 +202,7 @@ class RoomController extends Controller
             ],
             'public_rooms' => Room::isPublic()
                 ->whereNull('password')
+                ->withoutBannedOwner()
                 ->orderBy('name')
                 ->get()
                 ->map(fn (Room $publicRoom) => $publicRoom->toHomepageArray())
@@ -258,6 +265,13 @@ class RoomController extends Controller
             'room' => $room,
             'categories' => Category::orderBy('name')->get(['id', 'name']),
             'can_manage' => $user->isRoomOwner($room) || $user->isAdministrator(),
+            // The room's playlists this player moderates without owning them: offered when they leave the room.
+            'leavable_playlists' => $user->moderatedPlaylists()
+                ->whereIn('playlists.id', $room->playlists->pluck('id'))
+                ->where('playlists.user_id', '!=', $user->id)
+                ->get(['playlists.id', 'playlists.name'])
+                ->map(fn (Playlist $playlist) => ['id' => $playlist->id, 'name' => $playlist->name])
+                ->values(),
         ]);
     }
 
@@ -578,6 +592,8 @@ class RoomController extends Controller
 
     public function start(Request $request, Room $room)
     {
+        abort_if($room->hasBannedOwner(), 404);
+
         if ($request->user()->hasRoomControl($room) && ! $room->is_playing) {
             DB::transaction(function () use ($room, $request) {
                 // Check if there's an active round

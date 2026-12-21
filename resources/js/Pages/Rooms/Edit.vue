@@ -20,6 +20,11 @@ const props = defineProps({
   categories: Array,
   /** The owner or an administrator: playlists, moderators and deletion. */
   can_manage: Boolean,
+  /** The room's playlists this player moderates without owning them. */
+  leavable_playlists: {
+    type: Array,
+    default: () => [],
+  },
 })
 
 const __ = useTranslate()
@@ -229,7 +234,7 @@ onBeforeUnmount(() => {
 
           <section v-if="can_manage" id="room-playlists" class="scroll-mt-24"><PlaylistsManager :room="room" /></section>
 
-          <section id="room-moderators" class="scroll-mt-24"><ModeratorsManager :room="room" :can-manage="can_manage" /></section>
+          <section id="room-moderators" class="scroll-mt-24"><ModeratorsManager :room="room" :can-manage="can_manage" :leavable-playlists="leavable_playlists" /></section>
 
           <section v-if="can_manage && !room.deleted_at" id="room-danger" class="scroll-mt-24">
             <Card class="border-red-500/30">
