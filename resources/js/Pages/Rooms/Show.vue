@@ -407,7 +407,7 @@ const fetchRoundScores = async (roundId) => {
       <div class="room-show-scroll relative min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-4 md:px-12 md:py-8" scroll-region>
         <article class="room-show-header">
           <div class="room-show-header__title">
-            <h1 class="retro-title retro-title--white min-w-0 truncate text-xl sm:text-2xl">{{ room.name }}</h1>
+            <h1 class="retro-title retro-title--white min-w-0 truncate text-lg sm:text-2xl">{{ room.name }}</h1>
             <Tooltip v-if="user && connectionState === 'connected'" :text="__('Connected')">
               <span class="room-connection room-connection--connected">
                 <span class="room-connection__dot" aria-hidden="true"></span>
@@ -441,7 +441,7 @@ const fetchRoundScores = async (roundId) => {
         <!-- Mobile gameplay HUD -->
         <div v-if="user" class="room-mobile-shell md:hidden">
           <MobileRoomHud v-model="mobileTab" :room="room" :room-state="roomState" :round="round" :channel="channel" :current-track="currentTrack || initialTrack" :playlist-played-tracks="playlistPlayedTracks" />
-          <MobileRoomInfo :room="room" :room-state="roomState" @send-suggestion="sendingSuggestion = true" />
+          <MobileRoomInfo v-if="!round || !round.is_playing" :room="room" :room-state="roomState" @send-suggestion="sendingSuggestion = true" />
         </div>
 
         <!-- Desktop: playlist + ranking side by side -->

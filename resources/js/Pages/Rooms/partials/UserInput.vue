@@ -483,7 +483,7 @@ const isAnswerFlashing = (answerId) => flashingAnswerIds.value.includes(answerId
 </script>
 
 <template>
-  <div class="room-user-input w-full space-y-2">
+  <div class="room-user-input flex w-full flex-col gap-2">
     <form class="m-0 flex w-full items-center justify-center p-0" @submit.prevent="check">
       <div class="relative flex w-full flex-col">
         <span class="sr-only" aria-live="polite" aria-atomic="true">{{ feedbackMessage }}</span>

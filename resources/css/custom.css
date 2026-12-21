@@ -1465,7 +1465,7 @@
     }
 
     .room-show-header {
-      @apply mb-0 shrink-0;
+      @apply mb-2 shrink-0;
     }
 
     .room-show-header .room-actions-bar {
@@ -1476,17 +1476,45 @@
       @apply mb-2 shrink-0;
     }
 
+    /* What to find (and its letters) sits above the field, wrapped: always in sight, even with the keyboard open. */
     .room-answer-chips-row {
-      @apply mt-3;
-      min-height: 2rem;
+      @apply order-first mt-0;
     }
 
     .room-answer-chips {
-      @apply flex-nowrap gap-1.5 overflow-x-auto pb-0.5;
+      @apply gap-1.5;
     }
 
     .room-answer-chips .room-answer-chip {
-      @apply shrink-0 px-2 py-1 text-xs;
+      @apply max-w-full flex-wrap gap-x-1.5 gap-y-1 px-2 py-1 text-xs;
+    }
+
+    .room-input-hint {
+      @apply order-first mb-2 mt-0 px-2.5 py-1.5 text-xs;
+    }
+
+    /* The level is already in the room's action bar. */
+    .room-answer-chips-row .room-level-status {
+      display: none;
+    }
+
+    /* The tabs already name the panel and the status bar shows the round: no card header. */
+    .room-ranking-card--compact .retro-card__header,
+    .room-playlist-card--compact .retro-card__header {
+      display: none;
+    }
+
+    .room-ranking-card--compact .retro-card__body,
+    .room-playlist-card--compact .retro-card__body {
+      @apply p-2;
+    }
+
+    .room-mobile-hud__tab .room-mobile-hud__tab-label {
+      @apply tracking-normal;
+    }
+
+    .room-mobile-hud__tab .room-mobile-hud__tab-icon {
+      @apply h-4 w-4;
     }
 
     .room-letter-mask__letter,
@@ -1609,7 +1637,7 @@
   }
 
   .room-mobile-hud__tab {
-    @apply relative flex min-h-[3.25rem] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 border border-transparent px-1 py-2 text-white/60 transition-all duration-200 active:scale-[0.98];
+    @apply relative flex min-h-[2.5rem] min-w-0 flex-1 flex-row items-center justify-center gap-1.5 border border-transparent px-1 py-1.5 text-white/60 transition-all duration-200 active:scale-[0.98];
     touch-action: manipulation;
   }
 
@@ -2027,13 +2055,27 @@
     background: rgb(var(--color-deep));
   }
 
+  /* Phones: the actions are small icons on the title's line, not a row of their own. */
   @media (max-width: 767px) {
+    .room-show-header {
+      @apply flex-row flex-wrap items-center justify-between gap-2;
+    }
+
+    /* Too little room left for the title (moderators): the actions go to their own line, still small. */
+    .room-show-header__title {
+      flex: 1 1 8rem;
+    }
+
+    .room-actions .room-level-trigger > svg {
+      display: none;
+    }
+
     .room-actions-bar {
-      @apply rounded-lg border border-white/10 bg-brand-deep p-1;
+      @apply ml-auto w-auto shrink-0;
     }
 
     .room-actions {
-      @apply flex w-full flex-nowrap items-stretch gap-1;
+      @apply flex-nowrap items-center gap-1;
     }
 
     .room-actions__group {
@@ -2041,11 +2083,12 @@
     }
 
     .room-actions .room-action-btn {
-      @apply min-h-[2.75rem] min-w-0 flex-1 px-1 py-2;
+      @apply h-8 min-h-0 min-w-8 px-2 py-0 text-[11px] tracking-normal;
     }
 
-    .room-actions .room-action-btn svg {
-      @apply h-5 w-5;
+    /* The chat is a tab of its own below. */
+    .room-actions .room-action-btn--chat {
+      display: none;
     }
   }
 
