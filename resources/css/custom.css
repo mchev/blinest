@@ -730,6 +730,36 @@
     @apply flex items-center gap-4 rounded-lg border border-white/10 bg-brand-deep/80 px-4 py-3 transition-colors;
   }
 
+  /* Liked tracks: the cover plays the excerpt */
+  .like-cover {
+    @apply relative grid h-12 w-12 shrink-0 place-items-center overflow-hidden bg-brand-midnight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent;
+  }
+
+  .like-cover__overlay {
+    @apply absolute inset-0 grid place-items-center bg-black/45 text-white opacity-0 transition-opacity duration-200;
+  }
+
+  .like-cover:hover .like-cover__overlay,
+  .like-cover:focus-visible .like-cover__overlay,
+  .like-cover--playing .like-cover__overlay,
+  .like-cover:disabled .like-cover__overlay {
+    @apply opacity-100;
+  }
+
+  @media (hover: none) {
+    .like-cover__overlay {
+      @apply bg-black/30 opacity-100;
+    }
+  }
+
+  .like-cover__progress {
+    @apply absolute bottom-0 left-0 h-1 bg-brand-accent transition-[width] duration-200 ease-linear;
+  }
+
+  .like-provider-link {
+    @apply ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-md border border-white/10 px-2 py-1.5 text-xs font-semibold text-white/70 transition-colors hover:border-white/25 hover:text-white;
+  }
+
   .retro-list-row:hover {
     @apply border-white/20 bg-brand-deep-hover;
   }
