@@ -23,7 +23,6 @@ defineProps({
   community_categories: Array,
   catalog_tab_player_counts: Object,
   homepage_hidden_category_ids: Array,
-  featured_rooms: Object,
   search_result: Object,
   weekly_top_users: Object,
   challenge_teaser: Object,
@@ -87,7 +86,7 @@ onMounted(() => {
         </section>
 
         <!-- Sidebar -->
-        <HomeSidebar :user="user" :featured-rooms="featured_rooms" :weekly-top-users="weekly_top_users" />
+        <HomeSidebar :user="user" :weekly-top-users="weekly_top_users" />
       </div>
     </div>
   </Layout>

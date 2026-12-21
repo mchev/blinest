@@ -2,7 +2,6 @@
 import { Link, usePage } from '@inertiajs/vue3'
 import Icon from '@/Components/Icon.vue'
 import LucideIcon from '@/Components/Icons/LucideIcon.vue'
-import FeaturedRoom from './FeaturedRoom.vue'
 import TopPlayers from './TopPlayers.vue'
 import HomeSidebarSection from './HomeSidebarSection.vue'
 import OuvragePromo from './OuvragePromo.vue'
@@ -13,10 +12,6 @@ defineProps({
   user: {
     type: Object,
     default: null,
-  },
-  featuredRooms: {
-    type: Array,
-    default: () => [],
   },
   weeklyTopUsers: {
     type: Array,
@@ -35,10 +30,6 @@ const { isSnowing, toggleSnow } = useHolidaySnow()
       <div id="home-donation-goal" class="scroll-mt-24 border-b border-white/10 p-4">
         <DonationGoalCard />
       </div>
-
-      <HomeSidebarSection v-for="featuredRoom in featuredRooms" :key="`featured-${featuredRoom.id}`" :kicker="__('Featured')">
-        <FeaturedRoom :room="featuredRoom" />
-      </HomeSidebarSection>
 
       <HomeSidebarSection v-if="weeklyTopUsers && weeklyTopUsers.length" :kicker="__('Ranking')" :title="__('Top 10 of the week')">
         <TopPlayers :list="weeklyTopUsers" embedded />

@@ -3,6 +3,7 @@ import { ref, computed, toRef } from 'vue'
 import { Link, usePage } from '@inertiajs/vue3'
 import PlayingIcon from '@/Components/PlayingIcon.vue'
 import Icon from '@/Components/Icon.vue'
+import LucideIcon from '@/Components/Icons/LucideIcon.vue'
 import PlayerLevelMenu from '@/Pages/Rooms/partials/PlayerLevelMenu.vue'
 import { useRoomPublicChannel } from '@/composables/useRoomPublicChannel'
 import { useRoomPoster } from '@/composables/useRoomPoster'
@@ -15,7 +16,7 @@ const props = defineProps({
   variant: {
     type: String,
     default: 'default',
-    validator: (value) => ['default', 'featured', 'catalog'].includes(value),
+    validator: (value) => ['default', 'catalog'].includes(value),
   },
 })
 
@@ -83,7 +84,7 @@ const ctaClass = computed(() => {
 
 const isPasswordProtected = computed(() => Boolean(props.room.password))
 const isPrivateRoom = computed(() => !props.room.is_public)
-const isFeatured = computed(() => props.variant === 'featured')
+const isFeatured = computed(() => Boolean(props.room.is_featured))
 const isCatalog = computed(() => props.variant === 'catalog')
 
 const roomHref = computed(() => `/rooms/${props.room.slug}`)
@@ -129,8 +130,8 @@ function dotActive(index) {
 
 <template>
   <article ref="cardRef" class="group flex h-full w-full flex-col">
-    <div class="game-card flex h-full flex-col" :class="{ 'game-card--live': isPlayingEmpty, 'game-card--hot': isPlayingWithPlayers }">
-      <Link :href="roomHref" :rel="isPrivateRoom ? 'nofollow' : undefined" prefetch="hover" class="relative block w-full overflow-hidden text-left" :class="isFeatured ? 'aspect-[16/10]' : 'aspect-[16/9]'">
+    <div class="game-card flex h-full flex-col" :class="{ 'game-card--featured': isFeatured, 'game-card--live': isPlayingEmpty, 'game-card--hot': isPlayingWithPlayers }">
+      <Link :href="roomHref" :rel="isPrivateRoom ? 'nofollow' : undefined" prefetch="hover" class="relative block aspect-[16/9] w-full overflow-hidden text-left">
         <img v-if="hasCustomPhoto" :src="room.photo" :alt="room.name" class="h-full w-full object-cover transition-transform duration-700 motion-safe:group-hover:scale-105" loading="lazy" />
         <div v-else class="flex h-full w-full items-center justify-center bg-gradient-to-br transition-transform duration-700 motion-safe:group-hover:scale-105" :class="posterGradient" aria-hidden="true">
           <span class="game-card__poster-grid" aria-hidden="true" />
@@ -140,6 +141,8 @@ function dotActive(index) {
         </div>
 
         <div class="absolute inset-0 bg-gradient-to-t from-brand-midnight via-brand-midnight/50 to-transparent" />
+
+        <span v-if="isFeatured" class="game-card__sheen" aria-hidden="true" />
 
         <div v-if="isPlaying" class="pointer-events-none absolute inset-x-0 top-3 flex justify-center" :class="isPlayingWithPlayers ? 'text-brand-secondary' : 'text-brand-primary'">
           <PlayingIcon class="h-8 w-14 drop-shadow-lg sm:h-10 sm:w-16" />
@@ -197,6 +200,10 @@ function dotActive(index) {
         <span v-else class="retro-badge">
           {{ statusLabel }}
         </span>
+        <span v-if="isFeatured" class="retro-badge retro-badge--featured">
+          <LucideIcon name="sparkles" icon-class="h-3 w-3 shrink-0" />
+          {{ t('Featured') }}
+        </span>
         <span v-if="isNearEnd" class="retro-badge">
           {{ t('Final tracks') }}
         </span>
@@ -228,10 +235,6 @@ function dotActive(index) {
             </div>
           </div>
         </template>
-
-        <p v-else-if="isFeatured && room.description" class="line-clamp-2 text-sm leading-relaxed text-white/70">
-          {{ room.description }}
-        </p>
 
         <div v-if="isPrivateRoom && room.owner" class="flex items-center gap-2">
           <img :src="room.owner.photo" :alt="room.owner.name" class="h-5 w-5 rounded-full ring-2 ring-white/20" loading="lazy" />

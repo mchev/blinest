@@ -38,16 +38,6 @@ class HomeCatalogService
     }
 
     /**
-     * @return list<array<string, mixed>>
-     */
-    public function featuredRooms(): array
-    {
-        return $this->overlayLiveRoomState(
-            $this->applyPresenceCounts($this->cachedFeaturedRooms()),
-        );
-    }
-
-    /**
      * @return list<array{id: int, name: string, rooms_count: int}>
      */
     public function publicCategories(): array
@@ -241,17 +231,18 @@ class HomeCatalogService
     }
 
     /**
-     * @return list<array{id: int, category_id: int|null, subscriptions: int, rounds_count: int, is_playing: bool}>
+     * @return list<array{id: int, category_id: int|null, is_featured: bool, subscriptions: int, rounds_count: int, is_playing: bool}>
      */
     private function officialRoomIndex(): array
     {
-        return Cache::remember('homepage-official-room-index-v1', now()->addSeconds(self::HOMEPAGE_CACHE_SECONDS), function () {
+        return Cache::remember('homepage-official-room-index-v2', now()->addSeconds(self::HOMEPAGE_CACHE_SECONDS), function () {
             $counts = $this->publicRoomPresenceCounts();
 
             $candidates = collect($this->cachedPublicRooms())
                 ->map(fn (array $room) => [
                     'id' => $room['id'],
                     'category_id' => $room['category']['id'] ?? null,
+                    'is_featured' => (bool) ($room['is_featured'] ?? false),
                     'subscriptions' => $counts[$room['id']] ?? 0,
                     'rounds_count' => (int) ($room['rounds_count'] ?? 0),
                     'is_playing' => (bool) ($room['is_playing'] ?? false),
@@ -403,7 +394,7 @@ class HomeCatalogService
     }
 
     /**
-     * @return list<array{id: int, category_id: int|null, subscriptions: int, rounds_count: int}>
+     * @return list<array{id: int, category_id: int|null, is_featured: bool, subscriptions: int, rounds_count: int}>
      */
     private function communityRoomIndex(): array
     {
@@ -416,7 +407,7 @@ class HomeCatalogService
         $candidates = Room::query()
             ->whereIn('id', $roomIds)
             ->withCount('rounds')
-            ->get(['id', 'category_id']);
+            ->get(['id', 'category_id', 'is_featured']);
 
         if ($candidates->isEmpty()) {
             return [];
@@ -428,6 +419,7 @@ class HomeCatalogService
             ->map(fn (Room $room) => [
                 'id' => $room->id,
                 'category_id' => $room->category_id,
+                'is_featured' => (bool) $room->is_featured,
                 'subscriptions' => $presenceCounts[$room->id] ?? 0,
                 'rounds_count' => (int) ($room->rounds_count ?? 0),
                 'is_playing' => (bool) $room->is_playing,
@@ -693,36 +685,19 @@ class HomeCatalogService
     }
 
     /**
-     * @return array{0: int, 1: int, 2: int, 3: int}
+     * Featured rooms come first, then the busiest ones.
+     *
+     * @return array{0: int, 1: int, 2: int, 3: int, 4: int}
      */
     private function roomPopularitySortKey(array $room): array
     {
         return [
+            (bool) ($room['is_featured'] ?? false) ? 1 : 0,
             (int) ($room['subscriptions'] ?? 0),
             (bool) ($room['is_playing'] ?? false) ? 1 : 0,
             (int) ($room['rounds_count'] ?? 0),
             (int) ($room['id'] ?? 0),
         ];
-    }
-
-    /**
-     * @return list<array<string, mixed>>
-     */
-    private function cachedFeaturedRooms(): array
-    {
-        return Cache::remember('homepage-featured-rooms-v2', now()->addSeconds(self::HOMEPAGE_CACHE_SECONDS), function () {
-            return Room::query()
-                ->where('is_featured', true)
-                ->whereNull('password')
-                ->with('owner')
-                ->get()
-                ->map(fn (Room $room) => array_merge(
-                    $room->toHomepageArray(),
-                    ['owner' => $room->owner?->toArray()],
-                ))
-                ->values()
-                ->all();
-        });
     }
 
     /**

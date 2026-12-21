@@ -38,7 +38,7 @@ class HomePerformanceTest extends TestCase
                 ->where('discord_invite_url', 'https://discord.gg/test-invite'));
     }
 
-    public function test_homepage_room_payload_includes_photo_without_reverb_lookup(): void
+    public function test_featured_room_comes_first_in_official_catalog_with_its_photo(): void
     {
         $broadcastManager = Mockery::mock(BroadcastManager::class);
         $broadcastManager->shouldNotReceive('getPusher');
@@ -47,7 +47,17 @@ class HomePerformanceTest extends TestCase
         $category = Category::create(['name' => 'Pop']);
         $owner = User::factory()->create();
 
-        Room::create([
+        $busyRoom = Room::create([
+            'name' => 'Busy Room',
+            'user_id' => $owner->id,
+            'category_id' => $category->id,
+            'is_public' => true,
+            'is_featured' => false,
+            'track_duration' => 30,
+            'tracks_by_round' => 10,
+        ]);
+
+        $featuredRoom = Room::create([
             'name' => 'Featured Room',
             'user_id' => $owner->id,
             'category_id' => $category->id,
@@ -58,17 +68,23 @@ class HomePerformanceTest extends TestCase
             'tracks_by_round' => 10,
         ]);
 
-        $this->mock(RoomPresenceService::class, function ($mock): void {
+        $this->mock(RoomPresenceService::class, function ($mock) use ($busyRoom, $featuredRoom): void {
             $mock->shouldReceive('getMemberCountsForRooms')
-                ->andReturn([]);
+                ->andReturn([
+                    $busyRoom->id => 12,
+                    $featuredRoom->id => 0,
+                ]);
         });
 
         $this->get(route('home'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Home/Index')
-                ->has('featured_rooms', 1)
-                ->where('featured_rooms.0.photo', fn ($photo) => is_string($photo) && $photo !== ''));
+                ->missing('featured_rooms')
+                ->where('catalog_items.data.0.name', 'Featured Room')
+                ->where('catalog_items.data.0.is_featured', true)
+                ->where('catalog_items.data.0.photo', fn ($photo) => is_string($photo) && $photo !== '')
+                ->where('catalog_items.data.1.name', 'Busy Room'));
     }
 
     public function test_to_homepage_array_includes_cached_track_index_when_playing(): void
@@ -344,7 +360,6 @@ class HomePerformanceTest extends TestCase
 
         $this->get(route('home', ['tab' => 'community']))->assertOk();
 
-        $this->assertTrue(Cache::has('homepage-featured-rooms-v2'));
         $this->assertTrue(Cache::has('homepage-public-rooms-v4'));
         $this->assertTrue(Cache::has('homepage-public-categories-v3'));
         $this->assertTrue(Cache::has('homepage-community-categories-v1'));

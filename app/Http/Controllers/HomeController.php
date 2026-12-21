@@ -47,7 +47,6 @@ class HomeController extends Controller
             'weekly_top_users' => fn () => $this->donationGoal->annotateSupporterStatus(
                 Cache::get('weekly-top-10-users', []) ?? [],
             ),
-            'featured_rooms' => fn () => $this->homeCatalog->featuredRooms(),
             'challenge_teaser' => Inertia::defer(fn () => $this->challengeTeaser->for($request->user())),
             'public_categories' => fn () => $this->homeCatalog->publicCategories(),
             'community_categories' => fn () => $this->homeCatalog->communityCategories(),
