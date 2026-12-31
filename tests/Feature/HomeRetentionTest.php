@@ -28,34 +28,6 @@ class HomeRetentionTest extends TestCase
         });
     }
 
-    public function test_home_lists_the_rooms_the_player_played_last_most_recent_first(): void
-    {
-        $player = User::factory()->create();
-        $olderRoom = $this->room('Older Room');
-        $latestRoom = $this->room('Latest Room');
-        $deletedRoom = $this->room('Deleted Room');
-
-        $this->standing($olderRoom, $player, score: 10, playedAt: now()->subDays(3));
-        $this->standing($latestRoom, $player, score: 10, playedAt: now()->subHour());
-        $this->standing($deletedRoom, $player, score: 10, playedAt: now());
-        $deletedRoom->delete();
-
-        $this->actingAs($player)
-            ->get(route('home'))
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->has('recent_rooms', 2)
-                ->where('recent_rooms.0.name', 'Latest Room')
-                ->where('recent_rooms.1.name', 'Older Room'));
-    }
-
-    public function test_visitors_get_no_recent_rooms(): void
-    {
-        $this->get(route('home'))
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->where('recent_rooms', []));
-    }
-
     public function test_home_gives_the_player_their_weekly_rank(): void
     {
         $room = $this->room('Pop Room');

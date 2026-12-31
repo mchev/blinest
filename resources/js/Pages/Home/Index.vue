@@ -9,7 +9,6 @@ import PublicRoomsGrid from './partials/PublicRoomsGrid.vue'
 import DonationGoalMobileBar from '@/Components/Donations/DonationGoalMobileBar.vue'
 import HolidaySnow from '@/Components/Holiday/HolidaySnow.vue'
 import ChallengeModes from './partials/ChallengeModes.vue'
-import RecentRooms from './partials/RecentRooms.vue'
 import LucideIcon from '@/Components/Icons/LucideIcon.vue'
 
 defineProps({
@@ -31,10 +30,6 @@ defineProps({
   weekly_rank: {
     type: Object,
     default: null,
-  },
-  recent_rooms: {
-    type: Array,
-    default: () => [],
   },
 })
 
@@ -95,7 +90,6 @@ onMounted(() => {
             </template>
             <ChallengeModes v-if="challenge_teaser" :teaser="challenge_teaser" />
           </Deferred>
-          <RecentRooms :rooms="recent_rooms" />
           <PublicRoomsGrid v-if="catalog_items" :catalog="catalog" :catalog-items="catalog_items" :catalog-category-id="catalog_category_id" :catalog-category-ids="catalog_category_ids" :categories="public_categories" :community-categories="community_categories" :catalog-tab-player-counts="catalog_tab_player_counts" :hidden-category-ids="homepage_hidden_category_ids" />
           <DonationGoalMobileBar class="lg:hidden" />
         </section>
