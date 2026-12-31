@@ -9,6 +9,7 @@ use App\Models\AnswerType;
 use App\Models\Category;
 use App\Models\Playlist;
 use App\Models\Room;
+use App\Models\RoomPlayerLevel;
 use App\Models\Round;
 use App\Models\RoundStanding;
 use App\Models\TotalScore;
@@ -243,10 +244,40 @@ class PlayerLevelGameTest extends TestCase
         $this->createLevelRound(PlayerLevel::Easy);
         $this->assistsAt(2)->assertJsonPath('level', PlayerLevel::Easy->value);
 
-        $this->putJson(route('player-level.update'), ['player_level' => PlayerLevel::Expert->value])->assertOk();
+        $this->putJson(route('player-level.update'), ['player_level' => PlayerLevel::Expert->value, 'room_id' => $this->round->room_id])->assertOk();
 
-        $this->assertSame(PlayerLevel::Expert, $this->player->refresh()->player_level);
+        $this->assertSame(PlayerLevel::Expert, $this->player->refresh()->playerLevelFor($this->round->room_id));
         $this->assistsAt(3)->assertJsonPath('level', PlayerLevel::Easy->value)->assertJsonCount(2, 'choosable');
+    }
+
+    public function test_a_round_is_played_at_the_level_chosen_for_its_room(): void
+    {
+        $this->createLevelRound(PlayerLevel::Easy);
+        RoomPlayerLevel::factory()->for($this->player)->create(['room_id' => $this->round->room_id, 'player_level' => PlayerLevel::Expert]);
+
+        $this->assistsAt(2)->assertJsonPath('level', PlayerLevel::Expert->value);
+    }
+
+    public function test_a_level_chosen_for_a_room_changes_only_that_room(): void
+    {
+        $this->createLevelRound(PlayerLevel::Easy);
+        $otherRoom = $this->createRoom(hasPlayerLevels: true);
+
+        $this->putJson(route('player-level.update'), ['player_level' => PlayerLevel::Expert->value, 'room_id' => $otherRoom->id])->assertOk();
+
+        $this->player->refresh();
+        $this->assertSame(PlayerLevel::Expert, $this->player->playerLevelFor($otherRoom));
+        $this->assertSame(PlayerLevel::Easy, $this->player->player_level);
+        $this->assistsAt(2)->assertJsonPath('level', PlayerLevel::Easy->value);
+    }
+
+    public function test_a_level_can_only_be_chosen_for_a_room_with_player_levels(): void
+    {
+        $room = $this->createRoom(hasPlayerLevels: false);
+
+        $this->actingAs(User::factory()->create())
+            ->putJson(route('player-level.update'), ['player_level' => PlayerLevel::Hard->value, 'room_id' => $room->id])
+            ->assertJsonValidationErrors('room_id');
     }
 
     public function test_player_level_must_be_one_of_the_four_levels(): void
@@ -454,6 +485,20 @@ class PlayerLevelGameTest extends TestCase
 
         Cache::forget(Track::answersCacheKey($this->track->id));
         $this->grantRoomParticipation($room, $this->player);
+    }
+
+    private function createRoom(bool $hasPlayerLevels): Room
+    {
+        $owner = User::factory()->create();
+
+        return Room::create([
+            'name' => 'Other Room '.uniqid(),
+            'user_id' => $owner->id,
+            'category_id' => Category::firstOrCreate(['name' => 'Test Category'])->id,
+            'is_public' => true,
+            'is_featured' => false,
+            'has_player_levels' => $hasPlayerLevels,
+        ]);
     }
 
     /**

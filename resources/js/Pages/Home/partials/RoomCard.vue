@@ -3,7 +3,8 @@ import { ref, computed, toRef } from 'vue'
 import { Link, usePage } from '@inertiajs/vue3'
 import PlayingIcon from '@/Components/PlayingIcon.vue'
 import Icon from '@/Components/Icon.vue'
-import PlayerLevelPicker from '@/Components/PlayerLevelPicker.vue'
+import LucideIcon from '@/Components/Icons/LucideIcon.vue'
+import PlayerLevelMenu from '@/Pages/Rooms/partials/PlayerLevelMenu.vue'
 import { useRoomPublicChannel } from '@/composables/useRoomPublicChannel'
 import { useRoomPoster } from '@/composables/useRoomPoster'
 
@@ -15,7 +16,7 @@ const props = defineProps({
   variant: {
     type: String,
     default: 'default',
-    validator: (value) => ['default', 'featured', 'catalog'].includes(value),
+    validator: (value) => ['default', 'catalog'].includes(value),
   },
 })
 
@@ -35,6 +36,9 @@ function t(key, replace = {}) {
 
 const cardRef = ref(null)
 
+/** A photo that fails to load falls back to the generated poster instead of showing its alt text. */
+const photoFailed = ref(false)
+
 const { memberCount, isPlaying, currentTrackIndex, tracksByRound, progressPercent, isNearEnd, cardState, memberCountBump, visibleTrackDots } = useRoomPublicChannel(props.room, cardRef)
 
 const statusLabel = computed(() => {
@@ -51,6 +55,12 @@ const statusLabel = computed(() => {
       return t('Open room')
   }
 })
+
+/** An open room waiting for players is the usual case: its badge would say nothing the card does not. */
+const showsStatusBadge = computed(() => cardState.value !== 'lobby')
+
+/** On small screens the catalog card is a link on its own; the button stays only when a game is on. */
+const hidesCtaOnMobile = computed(() => isCatalog.value && !isPlaying.value)
 
 const ctaLabel = computed(() => {
   switch (cardState.value) {
@@ -83,22 +93,14 @@ const ctaClass = computed(() => {
 
 const isPasswordProtected = computed(() => Boolean(props.room.password))
 const isPrivateRoom = computed(() => !props.room.is_public)
-const isFeatured = computed(() => props.variant === 'featured')
+const isFeatured = computed(() => Boolean(props.room.is_featured))
 const isCatalog = computed(() => props.variant === 'catalog')
 
 const roomHref = computed(() => `/rooms/${props.room.slug}`)
 
-/** Rooms with player levels: a click first offers the level, the last one chosen already selected. */
+/** Rooms with player levels: a signed-in player sees their saved level in a badge, and changes it from its menu. */
 const hasPlayerLevels = computed(() => Boolean(props.room.has_player_levels))
-const asksLevel = computed(() => hasPlayerLevels.value && Boolean(page.props.auth.user))
-const choosingLevel = ref(false)
-const entryComponent = computed(() => (asksLevel.value ? 'button' : Link))
-
-function onEntryClick() {
-  if (asksLevel.value) {
-    choosingLevel.value = true
-  }
-}
+const showsLevelMenu = computed(() => hasPlayerLevels.value && Boolean(page.props.auth.user))
 
 const trackStatLabel = computed(() => {
   if (isPlaying.value) {
@@ -137,9 +139,9 @@ function dotActive(index) {
 
 <template>
   <article ref="cardRef" class="group flex h-full w-full flex-col">
-    <div class="game-card flex h-full flex-col" :class="{ 'game-card--live': isPlayingEmpty, 'game-card--hot': isPlayingWithPlayers }">
-      <component :is="entryComponent" :type="asksLevel ? 'button' : undefined" :href="asksLevel ? undefined : roomHref" :rel="isPrivateRoom && !asksLevel ? 'nofollow' : undefined" :prefetch="asksLevel ? undefined : 'hover'" class="relative block w-full overflow-hidden text-left" :class="isFeatured ? 'aspect-[16/10]' : 'aspect-[16/9]'" @click="onEntryClick">
-        <img v-if="hasCustomPhoto" :src="room.photo" :alt="room.name" class="h-full w-full object-cover transition-transform duration-700 motion-safe:group-hover:scale-105" loading="lazy" />
+    <div class="game-card flex h-full flex-col" :class="{ 'game-card--featured': isFeatured, 'game-card--live': isPlayingEmpty, 'game-card--hot': isPlayingWithPlayers }">
+      <Link :href="roomHref" :rel="isPrivateRoom ? 'nofollow' : undefined" prefetch="hover" class="relative block aspect-[16/9] w-full overflow-hidden text-left">
+        <img v-if="hasCustomPhoto && !photoFailed" :src="room.photo" @error="photoFailed = true" :alt="room.name" class="h-full w-full object-cover transition-transform duration-700 motion-safe:group-hover:scale-105" loading="lazy" />
         <div v-else class="flex h-full w-full items-center justify-center bg-gradient-to-br transition-transform duration-700 motion-safe:group-hover:scale-105" :class="posterGradient" aria-hidden="true">
           <span class="game-card__poster-grid" aria-hidden="true" />
           <span class="select-none text-5xl font-black tracking-tighter text-white/[0.07] sm:text-6xl">
@@ -149,24 +151,10 @@ function dotActive(index) {
 
         <div class="absolute inset-0 bg-gradient-to-t from-brand-midnight via-brand-midnight/50 to-transparent" />
 
+        <span v-if="isFeatured" class="game-card__sheen" aria-hidden="true" />
+
         <div v-if="isPlaying" class="pointer-events-none absolute inset-x-0 top-3 flex justify-center" :class="isPlayingWithPlayers ? 'text-brand-secondary' : 'text-brand-primary'">
           <PlayingIcon class="h-8 w-14 drop-shadow-lg sm:h-10 sm:w-16" />
-        </div>
-
-        <div class="absolute left-2.5 top-2.5 z-20 flex flex-wrap gap-1.5">
-          <span v-if="isPlaying" class="live-pill" :class="{ 'live-pill--hot': isPlayingWithPlayers }">
-            <span class="live-pill__dot" :class="{ 'live-pill__dot--hot': isPlayingWithPlayers }" aria-hidden="true" />
-            LIVE
-          </span>
-          <span v-else class="retro-badge">
-            {{ statusLabel }}
-          </span>
-          <span v-if="isNearEnd" class="retro-badge">
-            {{ t('Final tracks') }}
-          </span>
-          <span v-if="hasPlayerLevels" class="retro-badge">
-            {{ t('Player levels') }}
-          </span>
         </div>
 
         <div class="absolute right-2.5 top-2.5 z-20 flex gap-1">
@@ -210,16 +198,40 @@ function dotActive(index) {
             :style="{ width: `${progressPercent}%` }"
           />
         </div>
-      </component>
+      </Link>
+
+      <!-- Over the picture but outside its link, so the level menu can open without entering the room. -->
+      <div class="pointer-events-none absolute left-2.5 right-20 top-2.5 z-20 flex flex-wrap gap-1.5">
+        <span v-if="isPlaying" class="live-pill" :class="{ 'live-pill--hot': isPlayingWithPlayers }">
+          <span class="live-pill__dot" :class="{ 'live-pill__dot--hot': isPlayingWithPlayers }" aria-hidden="true" />
+          LIVE
+        </span>
+        <span v-else-if="showsStatusBadge" class="retro-badge">
+          {{ statusLabel }}
+        </span>
+        <span v-if="isFeatured" class="retro-badge retro-badge--featured">
+          <LucideIcon name="sparkles" icon-class="h-3 w-3 shrink-0" />
+          {{ t('Featured') }}
+        </span>
+        <span v-if="isNearEnd" class="retro-badge">
+          {{ t('Final tracks') }}
+        </span>
+        <span v-if="showsLevelMenu" class="pointer-events-auto contents">
+          <PlayerLevelMenu :room-id="room.id" badge />
+        </span>
+        <span v-else-if="hasPlayerLevels" class="retro-badge">
+          {{ t('Player levels') }}
+        </span>
+      </div>
 
       <div class="game-card__deck flex flex-1 flex-col gap-3">
         <template v-if="isCatalog">
           <div class="min-w-0">
             <h3 class="truncate text-sm font-bold text-white sm:text-base" :title="room.name">
-              {{ room.name }}
+              <Link :href="roomHref" :rel="isPrivateRoom ? 'nofollow' : undefined" class="hover:text-white/85">{{ room.name }}</Link>
             </h3>
             <div class="game-card__stats">
-              <span class="retro-stat retro-stat--card" :class="{ 'scale-110': memberCountBump }" :aria-label="onlineStatLabel" :title="onlineStatLabel">
+              <span v-if="memberCount > 0" class="retro-stat retro-stat--card" :class="{ 'scale-110': memberCountBump }" :aria-label="onlineStatLabel" :title="onlineStatLabel">
                 <Icon name="users" class="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span class="tabular-nums">{{ memberCount }}</span>
               </span>
@@ -233,10 +245,6 @@ function dotActive(index) {
           </div>
         </template>
 
-        <p v-else-if="isFeatured && room.description" class="line-clamp-2 text-sm leading-relaxed text-white/70">
-          {{ room.description }}
-        </p>
-
         <div v-if="isPrivateRoom && room.owner" class="flex items-center gap-2">
           <img :src="room.owner.photo" :alt="room.owner.name" class="h-5 w-5 rounded-full ring-2 ring-white/20" loading="lazy" />
           <span class="truncate text-xs text-white/75">{{ room.owner.name }}</span>
@@ -246,17 +254,12 @@ function dotActive(index) {
           <span v-for="index in visibleTrackDots" :key="`dot-${room.id}-${index}`" class="h-1 flex-1 transition-all duration-300" :class="[dotActive(index - 1) ? 'bg-white shadow-[0_0_6px_rgb(255_255_255/0.8)]' : dotFilled(index - 1) ? 'bg-white/50' : 'bg-white/15']" />
         </div>
 
-        <div v-if="choosingLevel" class="mt-auto space-y-2">
-          <p class="text-xs font-medium uppercase tracking-wider text-white/60">{{ t('Your level') }}</p>
-          <PlayerLevelPicker grid />
-        </div>
-
-        <component :is="asksLevel && !choosingLevel ? 'button' : Link" :type="asksLevel && !choosingLevel ? 'button' : undefined" :href="asksLevel && !choosingLevel ? undefined : roomHref" :prefetch="asksLevel && !choosingLevel ? undefined : 'hover'" :class="[ctaClass, { 'mt-auto': !choosingLevel }]" @click="asksLevel && !choosingLevel ? onEntryClick() : undefined">
+        <Link :href="roomHref" prefetch="hover" :class="[ctaClass, 'mt-auto', { 'max-sm:hidden': hidesCtaOnMobile }]">
           {{ ctaLabel }}
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="h-4 w-4" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
           </svg>
-        </component>
+        </Link>
       </div>
     </div>
   </article>

@@ -39,6 +39,26 @@ class HandleInertiaRequests extends Middleware
     }
 
     /**
+     * The locale's JSON translations, cached until the file changes:
+     * a deploy that edits lang/*.json is picked up on the next request.
+     *
+     * @return array<string, string>
+     */
+    public function translationsFor(string $locale): array
+    {
+        $path = lang_path($locale.'.json');
+
+        if (! is_file($path)) {
+            return [];
+        }
+
+        clearstatcache(true, $path);
+        $fingerprint = filemtime($path).'-'.filesize($path);
+
+        return Cache::remember("inertia_translations_{$locale}_{$fingerprint}", now()->addDay(), fn () => translations($path));
+    }
+
+    /**
      * Defines the props that are shared by default.
      *
      * @see https://inertiajs.com/shared-data
@@ -69,6 +89,7 @@ class HandleInertiaRequests extends Middleware
                         'team' => $user->team,
                         'elo' => $user->elo ?? 1500,
                         'player_level' => ($user->player_level ?? PlayerLevel::Medium)->value,
+                        'room_player_levels' => $user->roomPlayerLevels()->pluck('player_level', 'room_id')->map(fn (PlayerLevel $level): int => $level->value),
                         'level' => $user->userLevel?->level ?? 1,
                         'current_xp' => $user->userLevel?->current_xp ?? 0,
                         'xp_for_next_level' => $user->userLevel?->xp_for_next_level ?? 100,
@@ -132,15 +153,7 @@ class HandleInertiaRequests extends Middleware
                     'es' => 'Español',
                 ]);
             },
-            'language' => function () {
-                $locale = app()->getLocale();
-
-                return Cache::remember("inertia_translations_v104_{$locale}", 3600, function () use ($locale) {
-                    return translations(
-                        base_path('lang/'.$locale.'.json')
-                    );
-                });
-            },
+            'language' => fn () => $this->translationsFor(app()->getLocale()),
             'donation_goal' => fn () => $donationGoal->currentProgressForUser(
                 $request->user(),
                 app()->getLocale(),

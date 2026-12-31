@@ -47,7 +47,7 @@ class RoundPlayerLevelService
      */
     public function playerLevel(Round $round, User $user): PlayerLevel
     {
-        return $this->levels["{$round->id}:{$user->id}"] ??= $this->lockedLevel($round->id, $user);
+        return $this->levels["{$round->id}:{$user->id}"] ??= $this->lockedLevel($round, $user);
     }
 
     /**
@@ -191,13 +191,13 @@ class RoundPlayerLevelService
         Redis::del($this->levelsKey($roundId));
     }
 
-    private function lockedLevel(int $roundId, User $user): PlayerLevel
+    private function lockedLevel(Round $round, User $user): PlayerLevel
     {
-        $key = $this->levelsKey($roundId);
+        $key = $this->levelsKey($round->id);
         $locked = Redis::hget($key, (string) $user->id);
 
         if ($locked === null || $locked === false) {
-            $chosen = $user->player_level ?? PlayerLevel::Medium;
+            $chosen = $user->playerLevelFor($round->room_id);
             Redis::hsetnx($key, (string) $user->id, (string) $chosen->value);
             Redis::expire($key, self::REDIS_TTL);
             $locked = Redis::hget($key, (string) $user->id);

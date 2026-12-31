@@ -81,4 +81,11 @@ return [
         'There are surely other ideas to explore.',
     ],
 
+    'daily_reminder_subject' => 'El blind test del día te espera',
+    'daily_reminder_title' => '¡Hola, :name!',
+    'daily_reminder_intro' => 'El reto del día ya está disponible y todavía no lo has jugado. Un solo intento, unos cuantos fragmentos, toda la comunidad con las mismas canciones.',
+    'daily_reminder_streak' => 'Tu racha de :count días termina a medianoche: una partida basta para mantenerla.',
+    'daily_reminder_action' => 'Jugar el reto del día',
+    'daily_reminder_unsubscribe' => 'Recibes este correo porque pediste el recordatorio diario. Dejar de recibirlos: :url',
+
 ];

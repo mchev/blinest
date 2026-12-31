@@ -13,29 +13,42 @@ export const PLAYER_LEVELS = [
 export const playerLevelLabel = (value) => PLAYER_LEVELS.find((level) => level.value === Number(value))?.label ?? null
 
 /**
- * The signed-in player's level (one for the whole account), saved at once and shown before the server answers.
+ * The signed-in player's level in a room (the one chosen for it, otherwise their account level),
+ * saved at once and shown before the server answers.
+ *
+ * @param {() => number|null} roomId the room, or nothing for the account level
  */
-export function usePlayerLevel() {
+export function usePlayerLevel(roomId = () => null) {
   const page = usePage()
   const saving = ref(false)
 
-  const current = computed(() => page.props.auth.user?.player_level ?? 1)
+  const levelIn = (user, room) => (room != null ? user?.room_player_levels?.[room] : undefined) ?? user?.player_level ?? 1
+
+  const current = computed(() => levelIn(page.props.auth.user, roomId()))
 
   const choose = async (value) => {
-    if (saving.value || !page.props.auth.user || value === current.value) {
+    const user = page.props.auth.user
+    const room = roomId()
+
+    if (saving.value || !user || value === current.value) {
       return false
     }
 
-    const previous = current.value
-    page.props.auth.user.player_level = value
+    const previous = { level: user.player_level, roomLevels: user.room_player_levels }
+    if (room == null) {
+      user.player_level = value
+    } else {
+      user.room_player_levels = { ...(Array.isArray(user.room_player_levels) ? {} : user.room_player_levels), [room]: value }
+    }
     saving.value = true
 
     try {
-      await axios.put('/player-level', { player_level: value })
+      await axios.put('/player-level', { player_level: value, room_id: room })
 
       return true
     } catch {
-      page.props.auth.user.player_level = previous
+      user.player_level = previous.level
+      user.room_player_levels = previous.roomLevels
 
       return false
     } finally {
@@ -43,5 +56,5 @@ export function usePlayerLevel() {
     }
   }
 
-  return { current, saving, choose }
+  return { current, saving, choose, levelIn }
 }

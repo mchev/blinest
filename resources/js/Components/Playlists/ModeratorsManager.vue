@@ -9,11 +9,22 @@ import Icon from '@/Components/Icon.vue'
 import ConfirmModal from '@/Components/ConfirmModal.vue'
 import debounce from 'lodash/debounce'
 
+const page = usePage()
+
 const props = defineProps({
   playlist: Object,
+  /** The owner (or an administrator): adds and removes moderators. The others can only leave. */
+  canManage: {
+    type: Boolean,
+    default: true,
+  },
 })
 
-const page = usePage()
+const currentUserId = page.props.auth?.user?.id
+
+const canRemove = (moderator) => moderator.id !== props.playlist.user_id && (props.canManage || moderator.id === currentUserId)
+
+const leaves = (moderator) => moderator?.id === currentUserId
 
 // Translation function for script setup
 const __ = (key, replace = {}) => {
@@ -115,7 +126,7 @@ const isModerator = (userId) => {
 
     <div class="space-y-4 p-4 lg:p-5">
       <!-- Add Moderator Section -->
-      <div>
+      <div v-if="canManage">
         <label class="mb-2 block text-sm font-medium text-neutral-200">{{ __('Add a moderator') }}</label>
         <Dropdown placement="bottom-start" class="w-full" @closed="search = ''">
           <template #default>
@@ -176,7 +187,10 @@ const isModerator = (userId) => {
               <p v-if="moderator.id === playlist.user_id" class="text-sm text-teal-400">{{ __('Owner') }}</p>
               <p v-else class="text-sm text-neutral-300">{{ __('Moderator') }}</p>
             </div>
-            <button v-if="moderator.id !== playlist.user_id" class="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg text-neutral-400 transition-colors hover:bg-red-500/10 hover:text-red-400" :title="__('Remove moderator')" @click="detach(moderator)">
+            <button v-if="canRemove(moderator) && leaves(moderator)" type="button" class="flex-shrink-0 rounded-md px-2.5 py-1 text-sm font-medium text-red-400 transition-colors hover:bg-red-500/10 hover:text-red-300" @click="detach(moderator)">
+              {{ __('Quit') }}
+            </button>
+            <button v-else-if="canRemove(moderator)" class="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg text-neutral-400 transition-colors hover:bg-red-500/10 hover:text-red-400" :title="__('Remove moderator')" @click="detach(moderator)">
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
               </svg>
@@ -193,5 +207,5 @@ const isModerator = (userId) => {
   </Card>
 
   <!-- Delete Moderator Confirmation Modal -->
-  <ConfirmModal :show="showDeleteModal" :title="__('Remove moderator')" :message="moderatorToDelete ? __('Are you sure you want to remove :name as a moderator?', { name: moderatorToDelete.name }) : __('Are you sure you want to remove this moderator?')" :confirm-text="__('Remove')" :cancel-text="__('Cancel')" variant="danger" @close="closeDeleteModal" @confirm="confirmDetach" />
+  <ConfirmModal :show="showDeleteModal" :title="leaves(moderatorToDelete) ? __('Leave this playlist') : __('Remove moderator')" :message="leaves(moderatorToDelete) ? __('You will no longer moderate this playlist.') : moderatorToDelete ? __('Are you sure you want to remove :name as a moderator?', { name: moderatorToDelete.name }) : __('Are you sure you want to remove this moderator?')" :confirm-text="leaves(moderatorToDelete) ? __('Quit') : __('Remove')" :cancel-text="__('Cancel')" variant="danger" @close="closeDeleteModal" @confirm="confirmDetach" />
 </template>

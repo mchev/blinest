@@ -159,7 +159,7 @@ class ProfilePageService
                     ->where('votes.user_id', $user->id)
                     ->where('votes.votes', 1);
             })
-            ->select('tracks.id', 'tracks.artwork_url', 'tracks.created_at')
+            ->select('tracks.id', 'tracks.artwork_url', 'tracks.created_at', 'tracks.provider', 'tracks.provider_id', 'tracks.provider_url')
             ->with(['answers' => function ($query) use ($answerTypeIds) {
                 $query->whereIn('answer_type_id', $answerTypeIds)->with('type:id,name');
             }])
@@ -170,6 +170,9 @@ class ProfilePageService
                 'artwork_url' => $track->artwork_url,
                 'title' => $this->answerValue($track, 'Title'),
                 'artist' => $this->answerValue($track, 'Artist'),
+                'provider' => $track->provider,
+                // An uploaded file has no page of its own: its URL is the audio file.
+                'provider_url' => $track->provider === 'local' ? null : $track->track_url,
             ]);
     }
 

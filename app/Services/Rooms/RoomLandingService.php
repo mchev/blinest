@@ -45,6 +45,7 @@ class RoomLandingService
         return Room::query()
             ->isPublic()
             ->whereNull('password')
+            ->withoutBannedOwner()
             ->where('category_id', $room->category_id)
             ->whereKeyNot($room->id)
             ->whereIn('slug', $this->officialRooms->slugs())

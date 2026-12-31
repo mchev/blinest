@@ -141,6 +141,39 @@
     }
   }
 
+  /* Featured rooms: an accent edge and a slow light sweep over the picture. Live states keep their own border. */
+  .game-card--featured {
+    @apply border-brand-accent-light/35;
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.08),
+      0 4px 16px rgb(0 0 0 / 0.28),
+      0 0 12px rgb(var(--color-accent) / 0.16);
+  }
+
+  .game-card__sheen {
+    @apply pointer-events-none absolute inset-0 z-[2];
+    background: linear-gradient(110deg, transparent 35%, rgb(255 255 255 / 0.1) 50%, transparent 65%);
+    translate: -100% 0;
+
+    @media (prefers-reduced-motion: no-preference) {
+      animation: game-card-sheen 7s ease-in-out infinite;
+    }
+  }
+
+  @keyframes game-card-sheen {
+    0%,
+    70% {
+      translate: -100% 0;
+    }
+    100% {
+      translate: 100% 0;
+    }
+  }
+
+  .retro-badge--featured {
+    @apply gap-1 border-brand-accent-light/40 text-brand-accent-light;
+  }
+
   .game-card--live {
     @apply border-brand-primary/30;
     box-shadow:
@@ -214,6 +247,15 @@
 
   .retro-badge {
     @apply inline-flex items-center rounded-full border border-white/15 bg-brand-midnight/75 px-2.5 py-0.5 text-[11px] font-semibold text-white backdrop-blur-sm;
+  }
+
+  /* Room cards: the player's level as a badge that opens the level menu. */
+  .room-level-badge {
+    @apply cursor-pointer gap-1 transition-colors hover:border-brand-accent/60 hover:bg-brand-midnight/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent/60;
+  }
+
+  .room-level-badge--open {
+    @apply border-brand-accent/60;
   }
 
   .retro-stat {
@@ -386,6 +428,10 @@
   }
 
   /* ── Home weekly podium (sidebar) ── */
+  .home-weekly-me {
+    @apply mt-3 rounded-lg border border-brand-accent/25 bg-brand-accent/10 px-3 py-2 text-xs leading-relaxed text-white/80;
+  }
+
   .home-weekly-podium {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr) minmax(0, 1fr);
@@ -572,8 +618,9 @@
     @apply border-white/20;
   }
 
+  /* Rounded like the card, so their backgrounds stay inside its border. */
   .retro-card__header {
-    @apply flex-shrink-0 border-b border-white/10 bg-brand-midnight/50 px-5 py-3 backdrop-blur-sm sm:px-6 sm:py-3.5;
+    @apply flex-shrink-0 rounded-t-[11px] border-b border-white/10 bg-brand-midnight/50 px-5 py-3 backdrop-blur-sm sm:px-6 sm:py-3.5;
   }
 
   .retro-card__body {
@@ -581,7 +628,90 @@
   }
 
   .retro-card__footer {
-    @apply border-t border-white/10 bg-brand-midnight/40 px-5 py-4 sm:px-6 sm:py-5;
+    @apply rounded-b-[11px] border-t border-white/10 bg-brand-midnight/40 px-5 py-4 sm:px-6 sm:py-5;
+  }
+
+  /* Room edit page: the section menu, a sticky bar of tabs on small screens, a sticky column on large ones. */
+  .room-edit-nav {
+    @apply sticky top-0 z-30 -mx-1 mb-6 bg-brand-midnight/85 px-1 py-2 backdrop-blur-md lg:top-6 lg:mx-0 lg:mb-0 lg:self-start lg:bg-transparent lg:p-0 lg:backdrop-blur-none;
+  }
+
+  .room-edit-nav__list {
+    @apply flex gap-1 overflow-x-auto lg:flex-col;
+    scrollbar-width: none;
+  }
+
+  .room-edit-nav__link {
+    @apply relative block whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium text-white/55 transition-colors hover:bg-white/5 hover:text-white;
+  }
+
+  .room-edit-nav__link--active {
+    @apply bg-white/[0.07] text-white;
+  }
+
+  .room-edit-nav__link--active::before {
+    @apply absolute inset-x-3 -bottom-px h-0.5 rounded-full bg-brand-accent lg:inset-x-auto lg:inset-y-1.5 lg:bottom-auto lg:left-0 lg:h-auto lg:w-0.5;
+    content: '';
+  }
+
+  /* Room settings (edit page and options modal): headings, sliders, switches. */
+  .room-settings-heading {
+    @apply mb-4 text-[11px] font-bold uppercase tracking-[0.18em] text-brand-secondary;
+  }
+
+  .room-settings-value {
+    @apply rounded-md bg-brand-accent/15 px-2 py-0.5 text-sm font-bold tabular-nums text-brand-accent-light;
+  }
+
+  .room-settings-value small {
+    @apply ml-0.5 text-xs font-semibold opacity-70;
+  }
+
+  .room-settings-range {
+    @apply h-1.5 w-full cursor-pointer appearance-none rounded-full;
+    background: linear-gradient(to right, rgb(var(--color-accent)) var(--fill, 0%), rgb(255 255 255 / 0.1) var(--fill, 0%));
+  }
+
+  .room-settings-range::-webkit-slider-thumb {
+    @apply h-4 w-4 appearance-none rounded-full border-2 border-white bg-brand-accent shadow-md transition-transform;
+  }
+
+  .room-settings-range::-moz-range-thumb {
+    @apply h-4 w-4 rounded-full border-2 border-white bg-brand-accent shadow-md;
+  }
+
+  .room-settings-range:hover::-webkit-slider-thumb,
+  .room-settings-range:focus-visible::-webkit-slider-thumb {
+    @apply scale-110;
+  }
+
+  .room-settings-range:focus-visible {
+    @apply outline-none ring-2 ring-brand-accent/40 ring-offset-2 ring-offset-brand-deep;
+  }
+
+  .room-settings-switch-row {
+    @apply flex cursor-pointer items-center gap-4 px-4 py-3.5 transition-colors hover:bg-white/[0.03];
+  }
+
+  .room-settings-switch {
+    @apply relative h-6 w-11 shrink-0 rounded-full bg-white/10 ring-1 ring-inset ring-white/10 transition-colors;
+  }
+
+  .room-settings-switch::after {
+    @apply absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform;
+    content: '';
+  }
+
+  .peer:checked + .room-settings-switch {
+    @apply bg-brand-accent ring-brand-accent;
+  }
+
+  .peer:checked + .room-settings-switch::after {
+    @apply translate-x-5;
+  }
+
+  .peer:focus-visible + .room-settings-switch {
+    @apply ring-2 ring-brand-accent/60;
   }
 
   .retro-dropdown-panel {
@@ -598,6 +728,36 @@
 
   .retro-list-row {
     @apply flex items-center gap-4 rounded-lg border border-white/10 bg-brand-deep/80 px-4 py-3 transition-colors;
+  }
+
+  /* Liked tracks: the cover plays the excerpt */
+  .like-cover {
+    @apply relative grid h-12 w-12 shrink-0 place-items-center overflow-hidden bg-brand-midnight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent;
+  }
+
+  .like-cover__overlay {
+    @apply absolute inset-0 grid place-items-center bg-black/45 text-white opacity-0 transition-opacity duration-200;
+  }
+
+  .like-cover:hover .like-cover__overlay,
+  .like-cover:focus-visible .like-cover__overlay,
+  .like-cover--playing .like-cover__overlay,
+  .like-cover:disabled .like-cover__overlay {
+    @apply opacity-100;
+  }
+
+  @media (hover: none) {
+    .like-cover__overlay {
+      @apply bg-black/30 opacity-100;
+    }
+  }
+
+  .like-cover__progress {
+    @apply absolute bottom-0 left-0 h-1 bg-brand-accent transition-[width] duration-200 ease-linear;
+  }
+
+  .like-provider-link {
+    @apply ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-md border border-white/10 px-2 py-1.5 text-xs font-semibold text-white/70 transition-colors hover:border-white/25 hover:text-white;
   }
 
   .retro-list-row:hover {
@@ -1026,6 +1186,10 @@
     @apply font-semibold text-white;
   }
 
+  .room-answer-chip__bonus {
+    @apply -mr-0.5 h-4 w-4 shrink-0 text-joy-coral;
+  }
+
   /* One line under the input: this player's level and its assists, then the answers to find. */
   .room-answer-chips-row {
     @apply relative mt-4 flex min-w-0 flex-wrap items-center gap-2 sm:gap-3;
@@ -1331,7 +1495,7 @@
     }
 
     .room-show-header {
-      @apply mb-0 shrink-0;
+      @apply mb-2 shrink-0;
     }
 
     .room-show-header .room-actions-bar {
@@ -1342,17 +1506,45 @@
       @apply mb-2 shrink-0;
     }
 
+    /* What to find (and its letters) sits above the field, wrapped: always in sight, even with the keyboard open. */
     .room-answer-chips-row {
-      @apply mt-3;
-      min-height: 2rem;
+      @apply order-first mt-0;
     }
 
     .room-answer-chips {
-      @apply flex-nowrap gap-1.5 overflow-x-auto pb-0.5;
+      @apply gap-1.5;
     }
 
     .room-answer-chips .room-answer-chip {
-      @apply shrink-0 px-2 py-1 text-xs;
+      @apply max-w-full flex-wrap gap-x-1.5 gap-y-1 px-2 py-1 text-xs;
+    }
+
+    .room-input-hint {
+      @apply order-first mb-2 mt-0 px-2.5 py-1.5 text-xs;
+    }
+
+    /* The level is already in the room's action bar. */
+    .room-answer-chips-row .room-level-status {
+      display: none;
+    }
+
+    /* The tabs already name the panel and the status bar shows the round: no card header. */
+    .room-ranking-card--compact .retro-card__header,
+    .room-playlist-card--compact .retro-card__header {
+      display: none;
+    }
+
+    .room-ranking-card--compact .retro-card__body,
+    .room-playlist-card--compact .retro-card__body {
+      @apply p-2;
+    }
+
+    .room-mobile-hud__tab .room-mobile-hud__tab-label {
+      @apply tracking-normal;
+    }
+
+    .room-mobile-hud__tab .room-mobile-hud__tab-icon {
+      @apply h-4 w-4;
     }
 
     .room-letter-mask__letter,
@@ -1475,7 +1667,7 @@
   }
 
   .room-mobile-hud__tab {
-    @apply relative flex min-h-[3.25rem] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 border border-transparent px-1 py-2 text-white/60 transition-all duration-200 active:scale-[0.98];
+    @apply relative flex min-h-[2.5rem] min-w-0 flex-1 flex-row items-center justify-center gap-1.5 border border-transparent px-1 py-1.5 text-white/60 transition-all duration-200 active:scale-[0.98];
     touch-action: manipulation;
   }
 
@@ -1893,13 +2085,27 @@
     background: rgb(var(--color-deep));
   }
 
+  /* Phones: the actions are small icons on the title's line, not a row of their own. */
   @media (max-width: 767px) {
+    .room-show-header {
+      @apply flex-row flex-wrap items-center justify-between gap-2;
+    }
+
+    /* Too little room left for the title (moderators): the actions go to their own line, still small. */
+    .room-show-header__title {
+      flex: 1 1 8rem;
+    }
+
+    .room-actions .room-level-trigger > svg {
+      display: none;
+    }
+
     .room-actions-bar {
-      @apply rounded-lg border border-white/10 bg-brand-deep p-1;
+      @apply ml-auto w-auto shrink-0;
     }
 
     .room-actions {
-      @apply flex w-full flex-nowrap items-stretch gap-1;
+      @apply flex-nowrap items-center gap-1;
     }
 
     .room-actions__group {
@@ -1907,11 +2113,12 @@
     }
 
     .room-actions .room-action-btn {
-      @apply min-h-[2.75rem] min-w-0 flex-1 px-1 py-2;
+      @apply h-8 min-h-0 min-w-8 px-2 py-0 text-[11px] tracking-normal;
     }
 
-    .room-actions .room-action-btn svg {
-      @apply h-5 w-5;
+    /* The chat is a tab of its own below. */
+    .room-actions .room-action-btn--chat {
+      display: none;
     }
   }
 
@@ -2521,13 +2728,18 @@ body {
     background: repeating-radial-gradient(circle, rgb(255 255 255 / 0.07) 0 1px, transparent 1px 3px), radial-gradient(circle at 30% 25%, rgb(255 255 255 / 0.12), transparent 45%), rgb(12 12 22);
   }
 
+  /* An image keeps its own size when only its insets are set: the size centres it on the vinyl. */
   .track-card__artwork {
     @apply absolute rounded-full object-cover;
     inset: 16%;
+    width: 68%;
+    height: 68%;
   }
 
   .track-card__disc-wrap--small .track-card__artwork {
     inset: 12%;
+    width: 76%;
+    height: 76%;
   }
 
   .track-card__disc-hole {
@@ -2611,7 +2823,7 @@ body {
   }
 
   .track-answer__value {
-    @apply min-w-0 flex-1 truncate font-medium text-white/85;
+    @apply min-w-0 flex-1 break-words font-medium text-white/85;
   }
 
   .track-answer--missed .track-answer__value {

@@ -23,7 +23,7 @@ class ProcessRoundFinished implements ShouldQueue
         $this->room->refresh();
 
         // Check if we should start a new round
-        if (! $this->room->is_playing && $this->room->subscriptions > 0 && $this->room->is_autostart) {
+        if (! $this->room->is_playing && $this->room->subscriptions > 0 && $this->room->is_autostart && ! $this->room->hasBannedOwner()) {
             StartRound::dispatch($this->room);
         }
     }

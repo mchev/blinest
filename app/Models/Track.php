@@ -26,9 +26,15 @@ class Track extends Model
         return $this->belongsTo(Playlist::class);
     }
 
+    /**
+     * The answers in the order of their types (the opus right after its game or film).
+     */
     public function answers(): HasMany
     {
-        return $this->hasMany(TrackAnswer::class)->orderBy('answer_type_id');
+        return $this->hasMany(TrackAnswer::class)
+            ->orderBy(AnswerType::select('position')->whereColumn('answer_types.id', 'track_answers.answer_type_id'))
+            ->orderBy('answer_type_id')
+            ->orderBy('id');
     }
 
     /**
@@ -41,7 +47,7 @@ class Track extends Model
 
     public static function answersCacheKey(int $trackId): string
     {
-        return "track-{$trackId}-answers-v2";
+        return "track-{$trackId}-answers-v3";
     }
 
     public function scores(): HasMany

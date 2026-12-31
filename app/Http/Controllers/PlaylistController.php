@@ -161,6 +161,8 @@ class PlaylistController extends Controller
                     'total_tracks' => $totalTracks,
                 ],
                 'filters' => Request::only('search', 'paginate', 'sortable', 'difficulty', 'provider', 'minUpvotes', 'minDownvotes', 'downvoteReason'),
+                // The owner (or an administrator) adds and removes moderators; the others can only leave.
+                'can_manage_moderators' => auth()->user()->id === $playlist->user_id || auth()->user()->isAdministrator(),
                 'answer_types' => Cache::remember('answer_types_'.app()->getLocale(), 60 * 24, function () {
                     return AnswerType::query()
                         ->get()

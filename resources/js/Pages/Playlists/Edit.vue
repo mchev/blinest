@@ -23,6 +23,10 @@ const props = defineProps({
   tracks: Object,
   moderators: Object,
   suggestions: Object,
+  can_manage_moderators: {
+    type: Boolean,
+    default: false,
+  },
 })
 
 const form = useForm(props.playlist)
@@ -215,7 +219,7 @@ const confirmRestore = () => {
         </Card>
 
         <!-- Moderators Manager -->
-        <ModeratorsManager :playlist="playlist" />
+        <ModeratorsManager :playlist="playlist" :can-manage="can_manage_moderators" />
 
         <!-- Rooms List -->
         <RoomsList :playlist="playlist" />

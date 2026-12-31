@@ -18,6 +18,7 @@ class SitemapController extends Controller
                 'locales' => LocaleUrl::availableLocales(),
                 'publicRooms' => Room::isPublic()
                     ->whereNull('password')
+                    ->withoutBannedOwner()
                     ->whereNull('deleted_at')
                     ->withCount('rounds')
                     ->orderByDesc('rounds_count')

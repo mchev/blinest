@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import { Link } from '@inertiajs/vue3'
+import { Link, usePage } from '@inertiajs/vue3'
 import EloBadge from '@/Components/EloBadge.vue'
 
 const props = defineProps({
@@ -12,6 +12,25 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  myRank: {
+    type: Object,
+    default: null,
+  },
+  showsMyRank: {
+    type: Boolean,
+    default: false,
+  },
+})
+
+const numberFormat = new Intl.NumberFormat(usePage().props.locale)
+
+/** Points the player still needs to pass the 10th of the week, when they are not in the top 10 yet. */
+const pointsToTopTen = computed(() => {
+  if (!props.myRank || props.myRank.rank <= 10 || (props.list || []).length < 10) {
+    return null
+  }
+
+  return Math.max(1, Math.ceil(props.list[9].total_score - props.myRank.total_score))
 })
 
 const podium = computed(() => (props.list || []).slice(0, 3))
@@ -92,5 +111,14 @@ const rankBadgeClass = (rank) => {
         </div>
       </li>
     </ul>
+
+    <p v-if="showsMyRank" class="home-weekly-me">
+      <template v-if="myRank">
+        <span class="font-semibold text-white">{{ __('You are :rank this week', { rank: myRank.rank }) }}</span>
+        · {{ numberFormat.format(myRank.total_score) }} {{ __('PTS') }}
+        <span v-if="pointsToTopTen" class="block text-white/60">{{ __(':points pts to reach the top 10', { points: numberFormat.format(pointsToTopTen) }) }}</span>
+      </template>
+      <template v-else>{{ __("Play in a Blinest room to join this week's ranking") }}</template>
+    </p>
   </article>
 </template>

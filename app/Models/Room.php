@@ -6,6 +6,7 @@ use App\Http\Traits\HasPicture;
 use App\Http\Traits\Sluggable;
 use App\Services\RoomPresenceService;
 use Illuminate\Broadcasting\BroadcastManager;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -293,6 +294,22 @@ class Room extends Model
             'tracksByRound' => (int) $this->tracks_by_round,
             'isPlaying' => (bool) $this->is_playing,
         ];
+    }
+
+    /**
+     * Rooms whose owner is not banned: a banned player's rooms are hidden everywhere and cannot be played.
+     */
+    public function scopeWithoutBannedOwner(Builder $query): void
+    {
+        $query->whereDoesntHave('owner', fn (Builder $owner) => $owner->whereHas(
+            'bans',
+            fn (Builder $bans) => $bans->where(fn (Builder $current) => $current->whereNull('expired_at')->orWhere('expired_at', '>', now())),
+        ));
+    }
+
+    public function hasBannedOwner(): bool
+    {
+        return static::query()->whereKey($this->id)->withoutBannedOwner()->doesntExist();
     }
 
     public function scopeIsPublic($query)

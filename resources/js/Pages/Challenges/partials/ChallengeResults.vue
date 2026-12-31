@@ -12,6 +12,8 @@ const props = defineProps({
   shareTitle: { type: String, required: true },
   shareLine: { type: String, default: '' },
   shareUrl: { type: String, required: true },
+  /** Practice runs are not worth sharing: they are not on the ranking. */
+  shareable: { type: Boolean, default: true },
 })
 
 const __ = useTranslate()
@@ -130,13 +132,13 @@ onMounted(countUp)
         </p>
 
         <div class="mt-6 flex flex-col gap-3 sm:flex-row">
-          <button type="button" class="challenge-cta flex-1" :class="{ 'challenge-cta--duel': variant === 'duel' }" @click="share">
+          <button v-if="shareable" type="button" class="challenge-cta flex-1" :class="{ 'challenge-cta--duel': variant === 'duel' }" @click="share">
             <LucideIcon name="share" icon-class="h-5 w-5" />
             {{ __('Share my score') }}
           </button>
           <slot name="actions" />
         </div>
-        <p class="mt-2 min-h-[1.25rem] text-center text-sm text-joy-mint" role="status">{{ shareStatus }}</p>
+        <p v-if="shareable" class="mt-2 min-h-[1.25rem] text-center text-sm text-joy-mint" role="status">{{ shareStatus }}</p>
       </div>
     </article>
 

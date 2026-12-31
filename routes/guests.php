@@ -5,6 +5,7 @@ use App\Http\Controllers\FacebookDataDeletionController;
 use App\Http\Controllers\GuestJoinController;
 use App\Http\Controllers\LlmsTxtController;
 use App\Http\Controllers\PageController;
+use App\Http\Controllers\QuickPlayController;
 use App\Http\Controllers\RobotsController;
 use App\Http\Controllers\RoomController;
 use App\Http\Controllers\SitemapController;
@@ -81,6 +82,9 @@ Route::middleware(['auth.banned', 'ip.banned'])->group(function (): void {
     Route::get('rooms/public-states', [RoomController::class, 'publicStates'])
         ->name('rooms.public-states')
         ->middleware('throttle:300,1,room-public-states');
+
+    Route::get('rooms/quick-play', QuickPlayController::class)
+        ->name('rooms.quick-play');
 
     Route::get('rooms/{room:slug}', [RoomController::class, 'show'])
         ->name('rooms.show');

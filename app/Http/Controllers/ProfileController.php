@@ -7,6 +7,7 @@ use App\Models\Track;
 use App\Models\User;
 use App\Services\Profiles\ProfileCacheService;
 use App\Services\Profiles\ProfilePageService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
@@ -71,6 +72,27 @@ class ProfileController extends Controller
         return response()->json([
             'score_evolution' => $this->profiles->scoreEvolution($user),
         ]);
+    }
+
+    /**
+     * The excerpt of a track this player liked, read when it is played:
+     * Deezer previews expire, so they are never sent with the list.
+     */
+    public function likePreview(User $user, Track $track): JsonResponse
+    {
+        $liked = $user->votes()
+            ->where('votable_type', Track::class)
+            ->where('votable_id', $track->id)
+            ->where('votes', 1)
+            ->exists();
+
+        abort_unless($liked && ! $user->isGuest(), 404);
+
+        $audio = $track->provider === 'local' ? $track->provider_url : $track->audio;
+
+        abort_unless($audio, 404);
+
+        return response()->json(['audio' => $audio]);
     }
 
     public function unlikeTrack(Request $request, Track $track)

@@ -43,6 +43,9 @@ Route::middleware(['auth', 'logout.banned', 'not.guest'])->group(function () {
     Route::get('rooms/{room}/player-level-answer-types', [RoomController::class, 'playerLevelAnswerTypes'])
         ->name('rooms.player-level-answer-types');
 
+    Route::get('rooms/{room}/playlists/search', [RoomPlaylistController::class, 'search'])
+        ->name('rooms.playlists.search');
+
     Route::post('rooms/{room}/playlists/attach', [RoomPlaylistController::class, 'attach'])
         ->name('rooms.playlists.attach');
 

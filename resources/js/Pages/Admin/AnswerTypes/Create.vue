@@ -10,6 +10,7 @@ const form = useForm({
   name: null,
   pronoun: null,
   svg_icon: null,
+  position: null,
 })
 
 const store = () => {
@@ -30,6 +31,7 @@ const store = () => {
         <div class="-mb-8 -mr-6 flex flex-wrap p-8">
           <text-input v-model="form.name" :error="form.errors.name" class="w-full pb-8 pr-6 lg:w-1/2" :label="__('Name')" />
           <text-input v-model="form.pronoun" :error="form.errors.pronoun" class="w-full pb-8 pr-6 lg:w-1/2" :label="__('Pronoun')" />
+          <text-input v-model="form.position" :error="form.errors.position" class="w-full pb-8 pr-6 lg:w-1/2" type="number" min="0" step="10" :label="__('Position')" />
           <textarea-input v-model="form.svg_icon" :error="form.errors.svg_icon" class="w-full pb-8 pr-6 lg:w-1/2" :label="__('SVG Icon')" />
         </div>
         <div class="flex items-center justify-end border-t border-gray-100 bg-gray-50 px-8 py-4">

@@ -33,6 +33,8 @@ export function useCatalogLoadMore(getCatalogItems, getQuery) {
         only: ['catalog_items'],
         preserveState: true,
         preserveScroll: true,
+        // Keep the page number out of the address: a refresh then starts again from the first page.
+        preserveUrl: true,
         showProgress: false,
         headers: { [MERGE_HEADER]: 'append' },
         onFinish: () => {

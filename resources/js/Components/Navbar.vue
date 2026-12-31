@@ -19,14 +19,14 @@ const isRoomShow = computed(() => page.component === 'Rooms/Show')
   </div>
 
   <div class="surface-nav relative hidden items-center justify-between border-b px-4 py-2 sm:px-6 md:flex md:px-12">
-    <div class="relative z-10 w-full lg:w-1/4">
+    <div class="relative z-10 shrink-0 lg:w-1/4">
       <Link :href="route('home')" title="Blinest" class="group transition-all duration-200 hover:scale-[102%]">
         <Logo :snowy="Boolean(page.props.holiday_season)" class="mt-2 w-24 fill-inherit transition-all duration-200 group-hover:drop-shadow-[0_0_12px_rgb(233_69_96/0.5)] lg:w-36" />
         <p class="mt-1 hidden text-sm tracking-widest text-white/60 transition-colors duration-200 group-hover:text-white lg:block">{{ __('Tune In, Test Out!') }}</p>
       </Link>
     </div>
 
-    <div class="relative z-10 flex w-full items-center justify-between pl-2 pr-8 md:flex-shrink-0 lg:w-3/4">
+    <div class="relative z-10 flex w-full min-w-0 items-center justify-between pl-2 pr-8 lg:w-3/4">
       <div class="mt-1 flex items-center gap-3">
         <SearchRooms class="transition hover:scale-[104%] focus:scale-[104%]" />
         <Dropdown placement="bottom-end">

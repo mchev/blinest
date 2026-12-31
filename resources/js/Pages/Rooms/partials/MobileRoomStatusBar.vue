@@ -96,7 +96,7 @@ const statusLabel = computed(() => {
         <div class="room-mobile-status__fill" :style="{ width: `${progressPercentage}%` }" />
       </div>
       <div v-if="playerRank" class="room-mobile-status__rank" :class="rankClass">
-        <span>#{{ playerRank }}</span>
+        <span>#{{ playerRank }}<span v-if="roomState.users?.length > 1" class="font-normal text-white/50">/{{ roomState.users.length }}</span></span>
         <span class="room-mobile-status__score">{{ playerScore }} {{ t('PTS') }}</span>
       </div>
     </div>

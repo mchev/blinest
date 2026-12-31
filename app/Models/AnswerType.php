@@ -13,8 +13,24 @@ class AnswerType extends Model
 
     protected static function booted(): void
     {
+        // A new type is shown after the others, until an admin moves it.
+        static::creating(function (AnswerType $answerType): void {
+            if (! $answerType->position) {
+                $answerType->position = (int) static::query()->max('position') + 10;
+            }
+        });
         static::saved(fn () => AssistedAnswerTypes::forgetNames());
         static::deleted(fn () => AssistedAnswerTypes::forgetNames());
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'position' => 'integer',
+        ];
     }
 
     public function answers(): HasMany
