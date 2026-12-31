@@ -179,7 +179,6 @@
     "Confirm Password": "Confirmez votre mot de passe",
     "Contact": "Contact",
     "Controls": "Contrôles",
-    "Copy URL:": "Copier le lien :",
     "could not be found": "ne peut être trouvé",
     "Country": "Pays",
     "Cover": "Cover",
@@ -751,9 +750,6 @@
     "Send a suggestion": "Envoyer une suggestion",
     "Sent by": "Envoyée par",
     "Share": "Partager",
-    "Share on Facebook": "Partager sur Facebook",
-    "Share on X": "Partager sur X",
-    "Share this page": "Partager cette page",
     "Share this room": "Partager ce salon",
     "Show": "Série",
     "Show chatbox": "Afficher le chat",
@@ -1861,5 +1857,12 @@
     "Leave this playlist": "Quitter cette playlist",
     "You will no longer moderate this playlist.": "Tu ne modéreras plus cette playlist.",
     "You no longer moderate :name": "Tu ne modères plus :name",
-    "Excerpt unavailable": "Extrait indisponible"
+    "Excerpt unavailable": "Extrait indisponible",
+    "Come play :room with me on Blinest!": "Viens jouer à :room avec moi sur Blinest !",
+    "Send with an app": "Envoyer avec une appli",
+    "Room link": "Lien du salon",
+    "Copy": "Copier",
+    "Copied!": "Copié !",
+    "Invitation copied! Paste it in Discord.": "Invitation copiée ! Colle-la dans Discord.",
+    "Open Discord": "Ouvrir Discord"
 }
