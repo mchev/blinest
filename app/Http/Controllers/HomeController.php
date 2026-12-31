@@ -56,7 +56,6 @@ class HomeController extends Controller
             'weekly_rank' => fn () => $request->user()
                 ? (Cache::get(WeeklyTopUsers::RANKS_CACHE_KEY, [])[$request->user()->id] ?? null)
                 : null,
-            'recent_rooms' => fn () => $this->homeCatalog->recentRooms($request->user()),
             'challenge_teaser' => Inertia::defer(fn () => $this->challengeTeaser->for($request->user())),
             'public_categories' => fn () => $this->homeCatalog->publicCategories(),
             'community_categories' => fn () => $this->homeCatalog->communityCategories(),

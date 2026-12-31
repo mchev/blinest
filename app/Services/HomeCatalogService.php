@@ -7,7 +7,6 @@ use App\Models\Category;
 use App\Models\MinigameScore;
 use App\Models\Room;
 use App\Models\Round;
-use App\Models\RoundStanding;
 use App\Models\User;
 use App\Services\Minigames\MinigameScoreService;
 use Illuminate\Http\Request;
@@ -36,51 +35,6 @@ class HomeCatalogService
             'official' => array_sum($this->publicRoomPresenceCounts()),
             'community' => $this->communityTabPlayerCount(),
         ];
-    }
-
-    /**
-     * The rooms the player played in last, most recent first, so they can go back in from the home page.
-     *
-     * @return list<array<string, mixed>>
-     */
-    public function recentRooms(?User $user, int $limit = 4): array
-    {
-        if ($user === null) {
-            return [];
-        }
-
-        $roomIds = RoundStanding::query()
-            ->where('user_id', $user->id)
-            ->selectRaw('room_id, MAX(created_at) as last_played_at')
-            ->groupBy('room_id')
-            ->orderByDesc('last_played_at')
-            ->limit($limit * 2)
-            ->pluck('room_id')
-            ->all();
-
-        if ($roomIds === []) {
-            return [];
-        }
-
-        $roomsById = Room::query()
-            ->whereIn('id', $roomIds)
-            ->withoutBannedOwner()
-            ->with(['owner', 'category:id,name'])
-            ->withCount('rounds')
-            ->get()
-            ->keyBy('id');
-
-        $rooms = collect($roomIds)
-            ->map(fn (int $id) => $roomsById->get($id))
-            ->filter()
-            ->take($limit)
-            ->map(fn (Room $room) => $this->mapRoomForHomepage($room))
-            ->values()
-            ->all();
-
-        return $this->overlayLiveRoomState(
-            $this->applyPresenceCounts($rooms),
-        );
     }
 
     /**
