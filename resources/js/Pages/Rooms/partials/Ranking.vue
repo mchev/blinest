@@ -5,6 +5,7 @@ import Card from '@/Components/Card.vue'
 import Icon from '@/Components/Icon.vue'
 import UserProfileBadge from '@/Components/UserProfileBadge.vue'
 import PodiumModal from './PodiumModal.vue'
+import RankingOpenSeats from './RankingOpenSeats.vue'
 import { playerLevelLabel } from '@/composables/usePlayerLevel'
 
 const props = defineProps({
@@ -136,19 +137,16 @@ onBeforeUnmount(() => {
             {{ __('Ranking') }}
           </h3>
           <div v-if="!compact" class="flex items-center">
-            <span class="badge mr-2 border border-white/10 bg-brand-midnight text-white/80">{{ sortedUsers.length }} {{ __('players') }}</span>
+            <span v-if="sortedUsers.length > 0" class="badge mr-2 border border-white/10 bg-brand-midnight text-white/80">{{ sortedUsers.length }} {{ sortedUsers.length === 1 ? __('Player').toLowerCase() : __('players') }}</span>
             <button v-if="me" type="button" @click="showPodiumModal = true" :aria-label="__('Show rankings for this room')" class="retro-icon-btn !h-8 !w-8 text-brand-secondary">
               <Icon name="trophy" class="size-5" />
             </button>
           </div>
-          <span v-else class="text-sm font-medium uppercase tracking-wide text-white/60"> {{ sortedUsers.length }} {{ __('players') }} </span>
+          <span v-else-if="sortedUsers.length > 0" class="text-sm font-medium uppercase tracking-wide text-white/60"> {{ sortedUsers.length }} {{ sortedUsers.length === 1 ? __('Player').toLowerCase() : __('players') }} </span>
         </div>
       </template>
 
       <div ref="scrollContainer" class="overflow-y-auto pr-2" :class="compact ? 'room-ranking-scroll--compact min-h-0 flex-1' : 'h-48 sm:h-64 md:h-80 2xl:h-96'" style="scrollbar-width: thin; scrollbar-color: rgb(249 237 105 / 0.4) rgb(26 26 46 / 0.5)">
-        <p v-if="sortedUsers.length === 1" class="py-3 text-center text-sm text-white/60">
-          {{ __('Waiting for other players…') }}
-        </p>
         <component :is="compact ? 'ul' : TransitionGroup" :name="compact ? undefined : 'flip-list'" tag="ul" :class="compact ? 'space-y-1' : 'space-y-1 sm:space-y-2'">
           <li
             v-for="(user, index) in sortedUsers"
@@ -218,14 +216,8 @@ onBeforeUnmount(() => {
               <sup class="text-xs text-white/50">{{ __('PTS') }}</sup>
             </div>
           </li>
-
-          <li v-if="sortedUsers.length === 0" class="flex items-center justify-center py-8 text-white/50">
-            <div class="text-center">
-              <Icon name="users" class="mx-auto mb-2 h-12 w-12 opacity-50" />
-              <p>{{ __('No players yet') }}</p>
-            </div>
-          </li>
         </component>
+        <RankingOpenSeats v-if="sortedUsers.length <= 1" :room="room" :players-count="sortedUsers.length" />
       </div>
 
       <button v-if="showMyStandingBar" type="button" class="room-rank-me-bar" :class="{ 'room-rank-me-bar--compact': compact }" @click="scrollToMyRow">
