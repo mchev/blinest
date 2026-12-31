@@ -192,7 +192,7 @@ class DonationGoalService
             return [];
         }
 
-        $previousMonthKey = Carbon::createFromFormat('Y-m', $monthKey, $this->timezone())
+        $previousMonthKey = $this->monthStart($monthKey)
             ->subMonth()
             ->format('Y-m');
 
@@ -502,7 +502,6 @@ class DonationGoalService
 
     public function carryoverCentsBeforeMonth(string $monthKey): int
     {
-        $timezone = $this->timezone();
         $goalCents = $this->monthlyGoalCents();
 
         $firstDonationMonth = Donation::query()
@@ -513,8 +512,8 @@ class DonationGoalService
             return 0;
         }
 
-        $cursor = Carbon::createFromFormat('Y-m', $firstDonationMonth, $timezone)->startOfMonth();
-        $target = Carbon::createFromFormat('Y-m', $monthKey, $timezone)->startOfMonth();
+        $cursor = $this->monthStart($firstDonationMonth);
+        $target = $this->monthStart($monthKey);
 
         if ($cursor->gte($target)) {
             return 0;
@@ -532,6 +531,15 @@ class DonationGoalService
         return $carryoverCents;
     }
 
+    /**
+     * First day of the month at midnight. The "!" is required: without it, today's day is kept and
+     * overflows shorter months (on the 31st, "2026-11" would become December 1st).
+     */
+    protected function monthStart(string $monthKey): Carbon
+    {
+        return Carbon::createFromFormat('!Y-m', $monthKey, $this->timezone());
+    }
+
     protected function raisedCentsForMonth(string $monthKey): int
     {
         return (int) Donation::query()
@@ -546,7 +554,7 @@ class DonationGoalService
     {
         $timezone = $this->timezone();
         $now = now($timezone);
-        $monthStart = Carbon::createFromFormat('Y-m', $monthKey, $timezone)->startOfMonth();
+        $monthStart = $this->monthStart($monthKey);
         $monthEnd = $monthStart->copy()->endOfMonth();
         $progress = $this->monthProgress($monthKey);
         $daysRemaining = max(0, $now->copy()->startOfDay()->diffInDays($monthEnd->copy()->startOfDay(), false));

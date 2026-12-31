@@ -10,6 +10,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Notification;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class DonationGoalServiceTest extends TestCase
@@ -145,7 +146,7 @@ class DonationGoalServiceTest extends TestCase
     public function test_surplus_carries_over_to_next_month(): void
     {
         $timezone = 'Europe/Paris';
-        $lastMonth = now($timezone)->subMonth()->format('Y-m');
+        $lastMonth = now($timezone)->subMonthNoOverflow()->format('Y-m');
         $currentMonth = $this->service->monthKey();
 
         Donation::query()->create([
@@ -153,7 +154,7 @@ class DonationGoalServiceTest extends TestCase
             'amount_cents' => 15_000,
             'currency' => 'eur',
             'month_key' => $lastMonth,
-            'donated_at' => now($timezone)->subMonth(),
+            'donated_at' => now($timezone)->subMonthNoOverflow(),
         ]);
 
         Donation::query()->create([
@@ -307,7 +308,7 @@ class DonationGoalServiceTest extends TestCase
     public function test_post_goal_supporters_includes_donors_after_carryover_goal_is_met(): void
     {
         $timezone = 'Europe/Paris';
-        $lastMonth = now($timezone)->subMonth()->format('Y-m');
+        $lastMonth = now($timezone)->subMonthNoOverflow()->format('Y-m');
         $currentMonth = $this->service->monthKey();
 
         $earlyDonor = User::factory()->create(['is_guest' => false]);
@@ -318,7 +319,7 @@ class DonationGoalServiceTest extends TestCase
             'amount_cents' => 20_000,
             'currency' => 'eur',
             'month_key' => $lastMonth,
-            'donated_at' => now($timezone)->subMonth(),
+            'donated_at' => now($timezone)->subMonthNoOverflow(),
         ]);
 
         Donation::query()->create([
@@ -383,7 +384,7 @@ class DonationGoalServiceTest extends TestCase
     public function test_current_progress_includes_progress_segments_and_post_goal_supporters(): void
     {
         $timezone = 'Europe/Paris';
-        $lastMonth = now($timezone)->subMonth()->format('Y-m');
+        $lastMonth = now($timezone)->subMonthNoOverflow()->format('Y-m');
         $currentMonth = $this->service->monthKey();
 
         Donation::query()->create([
@@ -391,7 +392,7 @@ class DonationGoalServiceTest extends TestCase
             'amount_cents' => 12_000,
             'currency' => 'eur',
             'month_key' => $lastMonth,
-            'donated_at' => now($timezone)->subMonth(),
+            'donated_at' => now($timezone)->subMonthNoOverflow(),
         ]);
 
         Donation::query()->create([
@@ -444,7 +445,7 @@ class DonationGoalServiceTest extends TestCase
     public function test_monthly_supporters_includes_carryover_donors_from_previous_month(): void
     {
         $timezone = 'Europe/Paris';
-        $lastMonth = now($timezone)->subMonth()->format('Y-m');
+        $lastMonth = now($timezone)->subMonthNoOverflow()->format('Y-m');
         $currentMonth = $this->service->monthKey();
 
         $carryoverDonor = User::factory()->create(['is_guest' => false]);
@@ -455,7 +456,7 @@ class DonationGoalServiceTest extends TestCase
             'amount_cents' => 10_000,
             'currency' => 'eur',
             'month_key' => $lastMonth,
-            'donated_at' => now($timezone)->subMonth()->subHours(2),
+            'donated_at' => now($timezone)->subMonthNoOverflow()->subHours(2),
         ]);
 
         Donation::query()->create([
@@ -464,7 +465,7 @@ class DonationGoalServiceTest extends TestCase
             'currency' => 'eur',
             'month_key' => $lastMonth,
             'user_id' => $carryoverDonor->id,
-            'donated_at' => now($timezone)->subMonth()->subHour(),
+            'donated_at' => now($timezone)->subMonthNoOverflow()->subHour(),
         ]);
 
         Donation::query()->create([
@@ -486,7 +487,7 @@ class DonationGoalServiceTest extends TestCase
     public function test_carryover_supporters_returns_previous_month_post_goal_donors(): void
     {
         $timezone = 'Europe/Paris';
-        $lastMonth = now($timezone)->subMonth()->format('Y-m');
+        $lastMonth = now($timezone)->subMonthNoOverflow()->format('Y-m');
 
         $carryoverDonor = User::factory()->create(['is_guest' => false]);
 
@@ -495,7 +496,7 @@ class DonationGoalServiceTest extends TestCase
             'amount_cents' => 10_000,
             'currency' => 'eur',
             'month_key' => $lastMonth,
-            'donated_at' => now($timezone)->subMonth()->subHours(2),
+            'donated_at' => now($timezone)->subMonthNoOverflow()->subHours(2),
         ]);
 
         Donation::query()->create([
@@ -504,12 +505,44 @@ class DonationGoalServiceTest extends TestCase
             'currency' => 'eur',
             'month_key' => $lastMonth,
             'user_id' => $carryoverDonor->id,
-            'donated_at' => now($timezone)->subMonth()->subHour(),
+            'donated_at' => now($timezone)->subMonthNoOverflow()->subHour(),
         ]);
 
         $supporters = $this->service->carryoverSupporters();
 
         $this->assertCount(1, $supporters);
         $this->assertSame($carryoverDonor->id, $supporters[0]['id']);
+    }
+
+    #[DataProvider('monthEndDates')]
+    public function test_surplus_and_its_donors_carry_over_at_month_end(string $today, string $previousMonthKey): void
+    {
+        $this->travelTo(Carbon::parse($today, 'Europe/Paris'));
+        $donor = User::factory()->create(['is_guest' => false]);
+
+        Donation::query()->create([
+            'stripe_checkout_session_id' => 'cs_month_end_surplus',
+            'amount_cents' => 12_000,
+            'currency' => 'eur',
+            'month_key' => $previousMonthKey,
+            'user_id' => $donor->id,
+            'donated_at' => Carbon::parse($previousMonthKey.'-15', 'Europe/Paris'),
+        ]);
+
+        $this->assertSame(2_000, $this->service->currentProgress()['carryover_cents']);
+        $this->assertSame([$donor->id], array_column($this->service->carryoverSupporters(), 'id'));
+    }
+
+    /**
+     * Days the previous month does not have.
+     *
+     * @return array<string, array{string, string}>
+     */
+    public static function monthEndDates(): array
+    {
+        return [
+            '31st after a 30-day month' => ['2026-12-31 12:00', '2026-11'],
+            '29th after a 28-day February' => ['2027-03-29 12:00', '2027-02'],
+        ];
     }
 }
