@@ -153,7 +153,7 @@ function dotActive(index) {
 
         <span v-if="isFeatured" class="game-card__sheen" aria-hidden="true" />
 
-        <div v-if="isPlaying" class="pointer-events-none absolute inset-x-0 top-3 flex justify-center" :class="isPlayingWithPlayers ? 'text-brand-secondary' : 'text-brand-primary'">
+        <div v-if="isPlaying" class="pointer-events-none absolute inset-x-0 top-3 flex justify-center max-sm:hidden" :class="isPlayingWithPlayers ? 'text-brand-secondary' : 'text-brand-primary'">
           <PlayingIcon class="h-8 w-14 drop-shadow-lg sm:h-10 sm:w-16" />
         </div>
 
@@ -200,8 +200,9 @@ function dotActive(index) {
         </div>
       </Link>
 
-      <!-- Over the picture but outside its link, so the level menu can open without entering the room. -->
-      <div class="pointer-events-none absolute left-2.5 right-20 top-2.5 z-20 flex flex-wrap gap-1.5">
+      <!-- Over the picture but outside its link, so the level menu can open without entering the room.
+           Small screens keep the picture readable: short badges on top, the level at the bottom. -->
+      <div class="pointer-events-none absolute inset-x-0 top-0 z-20 flex aspect-[16/9] flex-wrap content-start gap-1 p-2 pr-10 sm:gap-1.5 sm:p-2.5 sm:pr-20">
         <span v-if="isPlaying" class="live-pill" :class="{ 'live-pill--hot': isPlayingWithPlayers }">
           <span class="live-pill__dot" :class="{ 'live-pill__dot--hot': isPlayingWithPlayers }" aria-hidden="true" />
           LIVE
@@ -209,17 +210,17 @@ function dotActive(index) {
         <span v-else-if="showsStatusBadge" class="retro-badge">
           {{ statusLabel }}
         </span>
-        <span v-if="isFeatured" class="retro-badge retro-badge--featured">
+        <span v-if="isFeatured" class="retro-badge retro-badge--featured max-sm:px-1.5">
           <LucideIcon name="sparkles" icon-class="h-3 w-3 shrink-0" />
-          {{ t('Featured') }}
+          <span class="max-sm:sr-only">{{ t('Featured') }}</span>
         </span>
-        <span v-if="isNearEnd" class="retro-badge">
+        <span v-if="isNearEnd" class="retro-badge max-sm:hidden">
           {{ t('Final tracks') }}
         </span>
-        <span v-if="showsLevelMenu" class="pointer-events-auto contents">
+        <span v-if="showsLevelMenu" class="pointer-events-auto" :class="isCatalog ? 'max-sm:absolute max-sm:bottom-2 max-sm:left-2 max-sm:flex sm:contents' : 'contents'">
           <PlayerLevelMenu :room-id="room.id" badge />
         </span>
-        <span v-else-if="hasPlayerLevels" class="retro-badge">
+        <span v-else-if="hasPlayerLevels" class="retro-badge" :class="{ 'max-sm:absolute max-sm:bottom-2 max-sm:left-2': isCatalog }">
           {{ t('Player levels') }}
         </span>
       </div>
