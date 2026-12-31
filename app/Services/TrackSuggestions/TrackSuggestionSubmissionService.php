@@ -91,8 +91,7 @@ class TrackSuggestionSubmissionService
             ->first();
 
         if ($existing !== null) {
-            $this->suggestions->addRequester($existing, $user);
-            $this->suggestions->evaluate($existing->refresh());
+            $this->suggestions->requestAgain($existing, $user);
 
             return;
         }

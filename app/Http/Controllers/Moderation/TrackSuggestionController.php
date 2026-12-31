@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Moderation;
 
+use App\Enums\TrackSuggestionRejectionReason;
 use App\Enums\TrackSuggestionStatus;
 use App\Http\Controllers\Controller;
 use App\Models\TrackSuggestion;
@@ -63,7 +64,9 @@ class TrackSuggestionController extends Controller
     {
         Gate::authorize('review', $suggestion);
 
-        $this->suggestions->reject($suggestion, $request->user());
+        $validated = $request->validate(['reason' => ['required', Rule::enum(TrackSuggestionRejectionReason::class)]]);
+
+        $this->suggestions->reject($suggestion, $request->user(), TrackSuggestionRejectionReason::from($validated['reason']));
 
         return back()->with('success', __('Track suggestion rejected'));
     }

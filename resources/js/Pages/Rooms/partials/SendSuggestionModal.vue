@@ -8,6 +8,7 @@ import LoadingButton from '@/Components/LoadingButton.vue'
 import TextInput from '@/Components/TextInput.vue'
 import TextareaInput from '@/Components/TextareaInput.vue'
 import Icon from '@/Components/Icon.vue'
+import MySuggestions from '@/Components/Suggestions/MySuggestions.vue'
 import debounce from 'lodash/debounce'
 
 const MAX_TRACKS = 10
@@ -218,9 +219,11 @@ onBeforeUnmount(stopPreview)
 
         <p v-if="canPickTracks" class="flex items-start gap-2 text-xs text-white/60">
           <Icon name="hint" class="mt-0.5 h-4 w-4 shrink-0 text-brand-secondary" />
-          <span>{{ __('Songs requested by several players are added automatically') }}</span>
+          <span>{{ __('Suggestion criteria') }}</span>
         </p>
         <Tip v-else>{{ __('No need to send suggestions separately. Gather them in a single suggestion, to give better readability for moderators') }}</Tip>
+
+        <MySuggestions v-if="canPickTracks" />
       </form>
 
       <template #footer>

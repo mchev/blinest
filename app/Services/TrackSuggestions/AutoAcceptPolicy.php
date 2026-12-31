@@ -34,12 +34,26 @@ class AutoAcceptPolicy
     /** A moderator already removed this track from the playlist. */
     public const PREVIOUSLY_REMOVED = 'previously_removed';
 
+    /** The song was in the room, left it, and a player asks for it again. */
+    public const REMOVED_SINCE = 'removed_since';
+
     public function __construct(private PlaylistTrackIndex $trackIndex) {}
 
     /**
      * @return list<string> Reasons preventing auto-acceptance; empty when the suggestion can be accepted.
      */
     public function blockers(TrackSuggestion $suggestion): array
+    {
+        return [
+            ...($suggestion->reopened_at !== null ? [self::REMOVED_SINCE] : []),
+            ...$this->ruleBlockers($suggestion),
+        ];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function ruleBlockers(TrackSuggestion $suggestion): array
     {
         $config = config('track_suggestions.auto_accept');
         $room = $suggestion->room;

@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Enums\TrackSuggestionStatus;
 use App\Models\TrackSuggestion;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Messages\BroadcastMessage;
@@ -14,7 +15,10 @@ class TrackSuggestionDeclined extends Notification
 {
     use Queueable;
 
-    public function __construct(public TrackSuggestion $suggestion) {}
+    /**
+     * @param  TrackSuggestionStatus|null  $outcome  What to tell the player when it differs from the status of the suggestion
+     */
+    public function __construct(public TrackSuggestion $suggestion, public ?TrackSuggestionStatus $outcome = null) {}
 
     /**
      * @return list<string>
@@ -30,11 +34,12 @@ class TrackSuggestionDeclined extends Notification
     }
 
     /**
-     * @return array{room: array{id: int, name: string, slug: string}, track: array{artist: string|null, title: string|null, artwork_url: string|null}, query: string|null, reason: string, created_at: string}
+     * @return array{room: array{id: int, name: string, slug: string}, track: array{artist: string|null, title: string|null, artwork_url: string|null}, query: string|null, reason: string, rejection_reason: string|null, created_at: string}
      */
     public function toArray(object $notifiable): array
     {
         $room = $this->suggestion->room;
+        $outcome = $this->outcome ?? $this->suggestion->status;
 
         return [
             'room' => [
@@ -48,7 +53,8 @@ class TrackSuggestionDeclined extends Notification
                 'artwork_url' => $this->suggestion->artwork_url,
             ],
             'query' => $this->suggestion->query,
-            'reason' => $this->suggestion->status->value,
+            'reason' => $outcome->value,
+            'rejection_reason' => $outcome === TrackSuggestionStatus::Rejected ? $this->suggestion->rejection_reason?->value : null,
             'created_at' => now()->format('d/m/Y H:i'),
         ];
     }

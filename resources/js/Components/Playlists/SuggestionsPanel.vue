@@ -21,7 +21,7 @@ const page = usePage()
 const loading = ref(false)
 const processingId = ref(null)
 
-const errors = computed(() => [page.props.errors?.suggestion, page.props.errors?.provider_id, page.props.errors?.playlist_id].filter(Boolean))
+const errors = computed(() => [page.props.errors?.suggestion, page.props.errors?.provider_id, page.props.errors?.playlist_id, page.props.errors?.reason].filter(Boolean))
 
 const load = (tab, pageNumber = 1) => {
   router.reload({

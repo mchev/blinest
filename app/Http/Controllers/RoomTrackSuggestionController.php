@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\TrackSuggestionKind;
 use App\Http\Requests\SendTrackSuggestionRequest;
 use App\Models\Room;
 use App\Models\TrackSuggestion;
@@ -20,6 +21,8 @@ use Illuminate\Support\Facades\Gate;
 
 class RoomTrackSuggestionController extends Controller
 {
+    private const int MINE_LIMIT = 20;
+
     /**
      * Public rooms feed the moderation queue; private rooms keep notifying their moderators directly.
      */
@@ -76,5 +79,30 @@ class RoomTrackSuggestionController extends Controller
                 default => null,
             },
         ]));
+    }
+
+    /**
+     * What became of the last songs the player asked for, in every room.
+     */
+    public function mine(Request $request): JsonResponse
+    {
+        return response()->json($request->user()
+            ->requestedTrackSuggestions()
+            ->where('kind', TrackSuggestionKind::Track)
+            ->with('room:id,name')
+            ->orderByDesc('track_suggestion_requests.created_at')
+            ->orderByDesc('track_suggestions.id')
+            ->limit(self::MINE_LIMIT)
+            ->get()
+            ->map(fn (TrackSuggestion $suggestion) => [
+                'id' => $suggestion->id,
+                'artist_name' => $suggestion->artist_name,
+                'track_name' => $suggestion->track_name,
+                'query' => $suggestion->query,
+                'artwork_url' => $suggestion->artwork_url,
+                'room' => ['name' => $suggestion->room?->name],
+                'status' => $suggestion->status->isOpen() ? 'in_review' : $suggestion->status->value,
+                'rejection_reason' => $suggestion->rejection_reason?->value,
+            ]));
     }
 }

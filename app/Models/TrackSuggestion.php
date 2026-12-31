@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\TrackSuggestionKind;
+use App\Enums\TrackSuggestionRejectionReason;
 use App\Enums\TrackSuggestionSource;
 use App\Enums\TrackSuggestionStatus;
 use Database\Factories\TrackSuggestionFactory;
@@ -24,6 +25,7 @@ class TrackSuggestion extends Model
         'source',
         'kind',
         'status',
+        'rejection_reason',
         'body',
         'query',
         'provider',
@@ -42,6 +44,7 @@ class TrackSuggestion extends Model
         'track_id',
         'reviewed_by',
         'reviewed_at',
+        'reopened_at',
         'legacy_key',
         'created_at',
     ];
@@ -58,8 +61,10 @@ class TrackSuggestion extends Model
             'source' => TrackSuggestionSource::class,
             'kind' => TrackSuggestionKind::class,
             'status' => TrackSuggestionStatus::class,
+            'rejection_reason' => TrackSuggestionRejectionReason::class,
             'checks' => 'array',
             'reviewed_at' => 'datetime',
+            'reopened_at' => 'datetime',
             'popularity' => 'integer',
             'release_year' => 'integer',
             'match_score' => 'integer',

@@ -6,6 +6,7 @@ use App\Models\Track;
 use App\Models\User;
 use App\Notifications\TrackDeleted;
 use App\Services\Playlists\PlaylistTrackService;
+use App\Services\TrackSuggestions\PlaylistTrackIndex;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Cache;
@@ -62,6 +63,7 @@ class ProcessDeletedTrack implements ShouldQueue
 
             $this->track->answers()->delete();
             $this->track->delete();
+            app(PlaylistTrackIndex::class)->forget((int) $this->track->playlist_id);
         } catch (\Exception $e) {
             Log::error('Error while processing failing track', [
                 'track_id' => $this->track->id,

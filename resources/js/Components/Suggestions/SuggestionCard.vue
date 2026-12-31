@@ -1,6 +1,7 @@
 <script setup>
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import debounce from 'lodash/debounce'
+import { rejectionMessage, rejectionMessageParams, rejectionReasonLabel, rejectionReasonsFor } from '@/utils/suggestionRejection'
 
 const props = defineProps({
   suggestion: { type: Object, required: true },
@@ -18,6 +19,7 @@ const rematching = ref(false)
 const rematchTerm = ref('')
 const rematchResults = ref([])
 const rematchError = ref(null)
+const rejecting = ref(false)
 
 const needsPlaylistChoice = () => props.playlists !== null && (props.playlists.length > 1 || !props.suggestion.playlist_id)
 
@@ -28,7 +30,29 @@ const accept = () => {
   emit('action', 'accept', data)
 }
 
+const rejectionReasons = computed(() => rejectionReasonsFor(props.suggestion))
+
+const messageParams = computed(() =>
+  rejectionMessageParams({
+    artist: props.suggestion.artist_name,
+    title: props.suggestion.track_name,
+    query: props.suggestion.query,
+    room: props.suggestion.room?.name ?? '',
+  }),
+)
+
+const toggleRejecting = () => {
+  rejecting.value = !rejecting.value
+  rematching.value = false
+}
+
+const reject = (reason) => {
+  rejecting.value = false
+  emit('action', 'reject', { reason })
+}
+
 const startRematch = () => {
+  rejecting.value = false
   rematching.value = true
   rematchResults.value = []
   rematchTerm.value = props.suggestion.query || [props.suggestion.artist_name, props.suggestion.track_name].filter(Boolean).join(' ')
@@ -109,6 +133,7 @@ const statusClass = (status) =>
             <span v-if="suggestion.popularity" class="rounded-full border border-white/10 px-2 py-0.5 text-white/75">{{ __('Track suggestion popularity', { value: popularity(suggestion.popularity) }) }}</span>
             <span v-for="check in suggestion.checks" :key="check" class="rounded-full border border-amber-500/30 px-2 py-0.5 text-amber-300">{{ __('Track suggestion check ' + check) }}</span>
             <a v-if="suggestion.provider_url" :href="suggestion.provider_url" target="_blank" rel="noopener" class="text-brand-secondary hover:underline">{{ __('Listen on Deezer') }} ↗</a>
+            <span v-if="history && suggestion.rejection_reason" class="rounded-full border border-white/10 px-2 py-0.5 text-white/75">{{ __(rejectionReasonLabel(suggestion.rejection_reason)) }}</span>
             <span v-if="suggestion.reviewer" class="text-white/45">{{ __('Track suggestion reviewed by', { name: suggestion.reviewer.name }) }} · {{ suggestion.reviewed_at }}</span>
             <span v-else-if="history && suggestion.reviewed_at" class="text-white/45">{{ __('Track suggestion automatic') }} · {{ suggestion.reviewed_at }}</span>
           </div>
@@ -124,9 +149,28 @@ const statusClass = (status) =>
             </select>
             <button v-if="suggestion.provider_id" type="button" class="rounded-lg border border-emerald-500/30 px-3 py-1.5 text-xs text-emerald-300 hover:bg-emerald-500/10 disabled:opacity-40" :disabled="processing || !canAccept()" @click="accept">{{ __('Track suggestion accept') }}</button>
             <button type="button" class="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-white/75 hover:text-white" :aria-expanded="rematching" @click="startRematch">{{ suggestion.provider_id ? __('Track suggestion other track') : __('Track suggestion find track') }}</button>
-            <button type="button" class="rounded-lg border border-red-500/30 px-3 py-1.5 text-xs text-red-300 hover:bg-red-500/10 disabled:opacity-40" :disabled="processing" @click="emit('action', 'reject', {})">{{ __('Track suggestion reject') }}</button>
+            <button type="button" class="rounded-lg border border-red-500/30 px-3 py-1.5 text-xs text-red-300 hover:bg-red-500/10 disabled:opacity-40" :disabled="processing" :aria-expanded="rejecting" @click="toggleRejecting">{{ __('Track suggestion reject') }}</button>
           </template>
         </div>
+      </div>
+
+      <div v-if="rejecting" class="mt-4 space-y-3 border-t border-white/10 pt-4">
+        <div>
+          <p class="text-sm font-semibold text-white">{{ __('Track suggestion rejection title') }}</p>
+          <p v-if="suggestion.source !== 'legacy'" class="text-xs text-white/55">{{ __('Track suggestion rejection hint') }}</p>
+        </div>
+        <ul class="grid gap-2 md:grid-cols-2">
+          <li v-for="reason in rejectionReasons" :key="reason.value">
+            <button type="button" class="h-full w-full rounded-lg border px-3 py-2 text-left hover:bg-white/5 disabled:opacity-40" :class="reason.likely ? 'border-amber-500/40' : 'border-white/10'" :disabled="processing" @click="reject(reason.value)">
+              <span class="flex flex-wrap items-center gap-2 text-sm text-white">
+                {{ __(rejectionReasonLabel(reason.value)) }}
+                <span v-if="reason.likely" class="rounded-full border border-amber-500/30 px-2 py-0.5 text-xs text-amber-300">{{ __('Track suggestion rejection likely') }}</span>
+              </span>
+              <span class="mt-0.5 block break-words text-xs text-white/55">{{ __(rejectionMessage(reason.value), messageParams) }}</span>
+            </button>
+          </li>
+        </ul>
+        <button type="button" class="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-white/75 hover:text-white" @click="rejecting = false">{{ __('Cancel') }}</button>
       </div>
 
       <div v-if="rematching" class="mt-4 space-y-2 border-t border-white/10 pt-4">

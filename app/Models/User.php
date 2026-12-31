@@ -6,6 +6,7 @@ use App\Enums\PlayerLevel;
 use App\Http\Traits\HasPicture;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
@@ -168,6 +169,15 @@ class User extends Authenticatable
     public function canEditPlaylist(Playlist $playlist)
     {
         return $this->isPlaylistOwner($playlist) || $this->isPlaylistModerator($playlist) || $this->isAdministrator();
+    }
+
+    /**
+     * Songs the player asked for, alone or along with other players.
+     */
+    public function requestedTrackSuggestions(): BelongsToMany
+    {
+        return $this->belongsToMany(TrackSuggestion::class, 'track_suggestion_requests')
+            ->withPivot('created_at');
     }
 
     // Bookmarks

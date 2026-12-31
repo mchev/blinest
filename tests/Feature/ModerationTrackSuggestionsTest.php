@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\TrackSuggestionRejectionReason;
 use App\Enums\TrackSuggestionStatus;
 use App\Jobs\SendDiscordNotification;
 use App\Models\Category;
@@ -116,10 +117,11 @@ class ModerationTrackSuggestionsTest extends TestCase
         [$moderator, $room] = $this->createModeratedRoom();
         $suggestion = TrackSuggestion::factory()->matched()->create(['room_id' => $room->id]);
 
-        $this->actingAs($moderator)->post(route('moderation.suggestions.reject', $suggestion))->assertSessionHas('success');
+        $this->actingAs($moderator)->post(route('moderation.suggestions.reject', $suggestion), ['reason' => 'off_theme'])->assertSessionHas('success');
 
         $suggestion->refresh();
         $this->assertSame(TrackSuggestionStatus::Rejected, $suggestion->status);
+        $this->assertSame(TrackSuggestionRejectionReason::OffTheme, $suggestion->rejection_reason);
         $this->assertSame($moderator->id, $suggestion->reviewed_by);
     }
 

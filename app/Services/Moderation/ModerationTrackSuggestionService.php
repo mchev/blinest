@@ -133,6 +133,7 @@ class ModerationTrackSuggestionService
             'id' => $suggestion->id,
             'kind' => $suggestion->kind->value,
             'status' => $suggestion->status->value,
+            'rejection_reason' => $suggestion->rejection_reason?->value,
             'source' => $suggestion->source->value,
             'body' => $suggestion->body,
             'query' => $suggestion->query,

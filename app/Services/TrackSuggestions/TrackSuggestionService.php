@@ -3,6 +3,7 @@
 namespace App\Services\TrackSuggestions;
 
 use App\Enums\TrackSuggestionKind;
+use App\Enums\TrackSuggestionRejectionReason;
 use App\Enums\TrackSuggestionSource;
 use App\Enums\TrackSuggestionStatus;
 use App\Models\Playlist;
@@ -17,6 +18,7 @@ use App\Services\Playlists\PlaylistTrackService;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Notifications\Notification as BaseNotification;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -176,9 +178,9 @@ class TrackSuggestionService
         });
     }
 
-    public function reject(TrackSuggestion $suggestion, User $reviewer): void
+    public function reject(TrackSuggestion $suggestion, User $reviewer, TrackSuggestionRejectionReason $reason): void
     {
-        $rejected = $this->close($suggestion, TrackSuggestionStatus::Rejected, $reviewer);
+        $rejected = $this->close($suggestion, TrackSuggestionStatus::Rejected, $reviewer, $reason);
 
         if ($rejected !== null) {
             $this->reviewNotifier->withdraw($rejected);
@@ -217,6 +219,11 @@ class TrackSuggestionService
 
         $holder = $this->attachMatch($suggestion, $catalogTrack, 100);
 
+        // Already handled for other players: merging the suggestion has given its authors the answer.
+        if (! $holder->status->isOpen()) {
+            return $holder;
+        }
+
         if ($this->trackIndex->roomContains($holder->room, $holder->provider, $holder->provider_id, $holder->match_key)) {
             $holder->update($this->reviewAttributes(TrackSuggestionStatus::AlreadyInPlaylist, $reviewer));
             $this->reviewNotifier->withdraw($holder);
@@ -251,17 +258,82 @@ class TrackSuggestionService
     }
 
     /**
-     * Records that another player asked for the same suggestion.
+     * A player asks for a song the room already received: their request may get it added, goes back to the
+     * moderators when the song has left the room since, or they learn at once what was decided.
      */
-    public function addRequester(TrackSuggestion $suggestion, User $user): void
+    public function requestAgain(TrackSuggestion $suggestion, User $user): void
     {
-        DB::table('track_suggestion_requests')->insertOrIgnore([
-            'track_suggestion_id' => $suggestion->id,
-            'user_id' => $user->id,
-            'created_at' => now(),
-        ]);
+        $suggestion = DB::transaction(function () use ($suggestion, $user) {
+            $suggestion = TrackSuggestion::query()->with('room')->lockForUpdate()->findOrFail($suggestion->id);
+            $this->addRequesters($suggestion, collect([$user->id]));
+
+            if ($this->hasLeftTheRoom($suggestion)) {
+                $this->reopen($suggestion, $user->id);
+            }
+
+            return $suggestion;
+        });
+
+        if ($suggestion->status->isOpen()) {
+            $this->evaluate($suggestion);
+
+            return;
+        }
+
+        $this->answerLateRequesters($suggestion, collect([$user->id]));
+    }
+
+    /**
+     * Records who asked for the suggestion. Asking again renews the date of the request.
+     *
+     * @param  Collection<int, int>  $userIds
+     */
+    private function addRequesters(TrackSuggestion $suggestion, Collection $userIds): void
+    {
+        DB::table('track_suggestion_requests')->upsert(
+            $userIds->map(fn ($userId) => [
+                'track_suggestion_id' => $suggestion->id,
+                'user_id' => $userId,
+                'created_at' => now(),
+            ])->all(),
+            ['track_suggestion_id', 'user_id'],
+            ['created_at'],
+        );
 
         $this->refreshRequestsCount($suggestion);
+    }
+
+    /**
+     * Whether the song was in the room when the suggestion was closed, and no longer is.
+     */
+    private function hasLeftTheRoom(TrackSuggestion $suggestion): bool
+    {
+        return in_array($suggestion->status, [TrackSuggestionStatus::Accepted, TrackSuggestionStatus::AlreadyInPlaylist], true)
+            && ! $this->trackIndex->roomContains($suggestion->room, $suggestion->provider, $suggestion->provider_id, $suggestion->match_key);
+    }
+
+    /**
+     * Puts a closed suggestion back in the moderators' queue, on behalf of the player who asks for it now.
+     */
+    private function reopen(TrackSuggestion $suggestion, ?int $userId): void
+    {
+        $isPlaylistInRoom = in_array($suggestion->playlist_id, $this->trackIndex->roomPlaylistIds($suggestion->room), true);
+
+        $suggestion->fill([
+            'status' => TrackSuggestionStatus::NeedsReview,
+            'source' => TrackSuggestionSource::User,
+            'user_id' => $userId,
+            'playlist_id' => $isPlaylistInRoom ? $suggestion->playlist_id : $this->trackIndex->targetPlaylistId($suggestion->room),
+            'track_id' => null,
+            'reviewed_by' => null,
+            'reviewed_at' => null,
+            'reopened_at' => now(),
+        ]);
+        $suggestion->checks = $this->autoAcceptPolicy->blockers($suggestion);
+        $suggestion->save();
+        $suggestion->unsetRelation('user');
+
+        DB::afterCommit(fn () => $this->reviewNotifier->notify($suggestion));
     }
 
     /**
@@ -277,14 +349,48 @@ class TrackSuggestionService
     }
 
     /**
-     * Players who asked for the song learn what happened to it (the reviewer excepted).
+     * Players who asked for the song learn what happened to it (the reviewer excepted). Once a suggestion was
+     * reopened, those answered the first time are left alone unless they asked again.
      */
     private function notifyRequesters(TrackSuggestion $suggestion, BaseNotification $notification): void
     {
-        $requesters = $suggestion->requesters()
-            ->when($suggestion->reviewed_by !== null, fn ($query) => $query->whereKeyNot($suggestion->reviewed_by))
-            ->get(['users.id']);
+        $this->notifyPlayers(
+            $suggestion->requesters()
+                ->when($suggestion->reviewed_by !== null, fn ($query) => $query->whereKeyNot($suggestion->reviewed_by))
+                ->when($suggestion->reopened_at !== null, fn ($query) => $query->where('track_suggestion_requests.created_at', '>=', $suggestion->reopened_at))
+                ->get(['users.id']),
+            $notification,
+        );
+    }
 
+    /**
+     * Gives the players who ask for a song after the decision the answer the first ones received.
+     *
+     * @param  Collection<int, int>  $userIds
+     */
+    private function answerLateRequesters(TrackSuggestion $suggestion, Collection $userIds): void
+    {
+        $outcome = match (true) {
+            $this->trackIndex->roomContains($suggestion->room, $suggestion->provider, $suggestion->provider_id, $suggestion->match_key) => TrackSuggestionStatus::AlreadyInPlaylist,
+            $suggestion->status === TrackSuggestionStatus::Rejected => TrackSuggestionStatus::Rejected,
+            default => null,
+        };
+
+        if ($outcome === null) {
+            return;
+        }
+
+        $this->notifyPlayers(
+            User::query()->whereKey($userIds->all())->get(['id']),
+            new TrackSuggestionDeclined($suggestion, $outcome),
+        );
+    }
+
+    /**
+     * @param  Collection<int, User>  $requesters
+     */
+    private function notifyPlayers(Collection $requesters, BaseNotification $notification): void
+    {
         if ($requesters->isEmpty()) {
             return;
         }
@@ -372,20 +478,24 @@ class TrackSuggestionService
             $requesterIds->push($duplicate->user_id);
         }
 
-        DB::table('track_suggestion_requests')->insertOrIgnore(
-            $requesterIds->unique()->map(fn ($userId) => [
-                'track_suggestion_id' => $target->id,
-                'user_id' => $userId,
-                'created_at' => now(),
-            ])->values()->all(),
-        );
+        $requesterIds = $requesterIds->unique()->values();
 
         if ($duplicate->exists) {
             $duplicate->delete();
             DB::afterCommit(fn () => $this->reviewNotifier->withdraw($duplicate));
         }
 
-        $this->refreshRequestsCount($target);
+        $this->addRequesters($target, $requesterIds);
+
+        if ($target->status->isOpen() || $duplicate->source === TrackSuggestionSource::Legacy) {
+            return;
+        }
+
+        if ($this->hasLeftTheRoom($target)) {
+            $this->reopen($target, $duplicate->user_id);
+        } else {
+            DB::afterCommit(fn () => $this->answerLateRequesters($target, $requesterIds));
+        }
     }
 
     private function refreshRequestsCount(TrackSuggestion $suggestion): void
@@ -407,16 +517,16 @@ class TrackSuggestionService
     /**
      * @return TrackSuggestion|null The closed suggestion, null when someone else had already handled it
      */
-    private function close(TrackSuggestion $suggestion, TrackSuggestionStatus $status, User $reviewer): ?TrackSuggestion
+    private function close(TrackSuggestion $suggestion, TrackSuggestionStatus $status, User $reviewer, ?TrackSuggestionRejectionReason $reason = null): ?TrackSuggestion
     {
-        return DB::transaction(function () use ($suggestion, $status, $reviewer) {
+        return DB::transaction(function () use ($suggestion, $status, $reviewer, $reason) {
             $suggestion = TrackSuggestion::query()->lockForUpdate()->findOrFail($suggestion->id);
 
             if (! $suggestion->status->isOpen()) {
                 return null;
             }
 
-            $suggestion->update($this->reviewAttributes($status, $reviewer));
+            $suggestion->update([...$this->reviewAttributes($status, $reviewer), 'rejection_reason' => $reason]);
 
             return $suggestion;
         });

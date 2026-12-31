@@ -82,6 +82,10 @@ Route::middleware(['auth', 'logout.banned', 'not.guest'])->group(function () {
         ->name('rooms.suggestions.search')
         ->middleware('throttle:track-suggestion-search');
 
+    Route::get('suggestions/mine', [RoomTrackSuggestionController::class, 'mine'])
+        ->name('suggestions.mine')
+        ->middleware('throttle:track-suggestion-search');
+
     // Changing route order because of room/slug
     Route::get('create/room', [RoomController::class, 'create'])
         ->name('rooms.create');

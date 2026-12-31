@@ -1,9 +1,11 @@
 <script setup>
+import { rejectionMessage, rejectionMessageParams, suggestionLabel } from '@/utils/suggestionRejection'
+
 defineProps({
   notification: Object,
 })
 
-const label = (data) => (data.track.title ? `${data.track.artist} - ${data.track.title}` : data.query)
+const details = (data) => ({ artist: data.track.artist, title: data.track.title, query: data.query, room: data.room.name })
 </script>
 <template>
   <article v-if="notification" class="flex min-w-0 flex-grow gap-3">
@@ -15,7 +17,8 @@ const label = (data) => (data.track.title ? `${data.track.artist} - ${data.track
         <span class="shrink-0 text-[11px] text-white/50">{{ notification.data.created_at }}</span>
       </header>
       <p class="mt-1 break-words text-sm text-white/90">
-        {{ __('Track suggestion declined notification ' + notification.data.reason, { track: label(notification.data), room: notification.data.room.name }) }}
+        <template v-if="notification.data.reason === 'rejected'">{{ __(rejectionMessage(notification.data.rejection_reason), rejectionMessageParams(details(notification.data))) }}</template>
+        <template v-else>{{ __('Track suggestion declined notification ' + notification.data.reason, { track: suggestionLabel(details(notification.data)), room: notification.data.room.name }) }}</template>
       </p>
     </div>
   </article>

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\TrackSuggestionRejectionReason;
 use App\Enums\TrackSuggestionStatus;
 use App\Models\Playlist;
 use App\Models\TrackSuggestion;
@@ -11,6 +12,7 @@ use App\Services\TrackSuggestions\TrackSuggestionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 /**
  * Handling of player suggestions from the playlist editor.
@@ -37,7 +39,9 @@ class PlaylistSuggestionController extends Controller
     {
         $this->authorizeSuggestion($request, $playlist, $suggestion);
 
-        $this->suggestions->reject($suggestion, $request->user());
+        $validated = $request->validate(['reason' => ['required', Rule::enum(TrackSuggestionRejectionReason::class)]]);
+
+        $this->suggestions->reject($suggestion, $request->user(), TrackSuggestionRejectionReason::from($validated['reason']));
 
         return $this->done($request, __('Track suggestion rejected'));
     }

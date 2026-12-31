@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\TrackSuggestionRejectionReason;
 use App\Enums\TrackSuggestionStatus;
 use App\Jobs\SendDiscordNotification;
 use App\Models\Category;
@@ -19,6 +20,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia as Assert;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class PlaylistSuggestionsTest extends TestCase
@@ -72,11 +74,43 @@ class PlaylistSuggestionsTest extends TestCase
         $suggestion->requesters()->attach([$player->id, $owner->id], ['created_at' => now()]);
         Notification::fake();
 
-        $this->actingAs($owner)->post(route('playlists.suggestions.reject', [$playlist, $suggestion]));
+        $this->actingAs($owner)->post(route('playlists.suggestions.reject', [$playlist, $suggestion]), ['reason' => 'artist_well_represented']);
 
-        $this->assertSame(TrackSuggestionStatus::Rejected, $suggestion->refresh()->status);
-        Notification::assertSentTo($player, TrackSuggestionDeclined::class, fn (TrackSuggestionDeclined $notification) => $notification->toArray($player)['reason'] === 'rejected');
+        $suggestion->refresh();
+        $this->assertSame(TrackSuggestionStatus::Rejected, $suggestion->status);
+        $this->assertSame(TrackSuggestionRejectionReason::ArtistWellRepresented, $suggestion->rejection_reason);
+        Notification::assertSentTo($player, TrackSuggestionDeclined::class, function (TrackSuggestionDeclined $notification) use ($player) {
+            $data = $notification->toArray($player);
+
+            return $data['reason'] === 'rejected' && $data['rejection_reason'] === 'artist_well_represented';
+        });
         Notification::assertNotSentTo($owner, TrackSuggestionDeclined::class);
+    }
+
+    #[TestWith([[]], 'missing')]
+    #[TestWith([['reason' => 'bad_taste']], 'unknown')]
+    public function test_rejecting_requires_a_known_reason(array $payload): void
+    {
+        [$owner, $room, $playlist] = $this->createPlaylistWithRoom();
+        $suggestion = TrackSuggestion::factory()->matched()->create(['room_id' => $room->id, 'playlist_id' => $playlist->id]);
+
+        $this->actingAs($owner)
+            ->post(route('playlists.suggestions.reject', [$playlist, $suggestion]), $payload)
+            ->assertSessionHasErrors('reason');
+
+        $this->assertSame(TrackSuggestionStatus::NeedsReview, $suggestion->refresh()->status);
+    }
+
+    public function test_every_rejection_reason_has_a_label_and_a_message_in_each_language(): void
+    {
+        foreach (['fr', 'en', 'es'] as $locale) {
+            $translations = json_decode((string) file_get_contents(lang_path($locale.'.json')), true);
+
+            foreach (TrackSuggestionRejectionReason::cases() as $reason) {
+                $this->assertArrayHasKey('Track suggestion rejection reason '.$reason->value, $translations, $locale);
+                $this->assertArrayHasKey('Track suggestion rejection message '.$reason->value, $translations, $locale);
+            }
+        }
     }
 
     public function test_players_learn_their_song_is_already_in_the_playlist(): void
@@ -100,7 +134,7 @@ class PlaylistSuggestionsTest extends TestCase
         $suggestion->requesters()->attach(User::factory()->create()->id, ['created_at' => now()]);
         Notification::fake();
 
-        $this->actingAs($owner)->post(route('playlists.suggestions.reject', [$playlist, $suggestion]));
+        $this->actingAs($owner)->post(route('playlists.suggestions.reject', [$playlist, $suggestion]), ['reason' => 'other']);
 
         Notification::assertNothingSent();
     }
@@ -113,10 +147,10 @@ class PlaylistSuggestionsTest extends TestCase
         $foreign = TrackSuggestion::factory()->matched()->create(['room_id' => $otherRoom->id, 'playlist_id' => $otherPlaylist->id]);
 
         $this->actingAs(User::factory()->create())
-            ->post(route('playlists.suggestions.reject', [$playlist, $suggestion]))
+            ->post(route('playlists.suggestions.reject', [$playlist, $suggestion]), ['reason' => 'other'])
             ->assertForbidden();
         $this->actingAs($owner)
-            ->post(route('playlists.suggestions.reject', [$playlist, $foreign]))
+            ->post(route('playlists.suggestions.reject', [$playlist, $foreign]), ['reason' => 'other'])
             ->assertNotFound();
 
         $this->assertSame(TrackSuggestionStatus::NeedsReview, $suggestion->refresh()->status);
@@ -150,7 +184,7 @@ class PlaylistSuggestionsTest extends TestCase
         $this->assertSame($playlist->id, $moderator->unreadNotifications()->first()->data['playlist']['id']);
         $this->assertSame(1, $owner->unreadNotifications()->where('type', TrackSuggestionToReview::class)->count());
 
-        $this->actingAs($moderator)->post(route('playlists.suggestions.reject', [$playlist, $suggestion]))->assertSessionHas('success');
+        $this->actingAs($moderator)->post(route('playlists.suggestions.reject', [$playlist, $suggestion]), ['reason' => 'other'])->assertSessionHas('success');
 
         $this->assertDatabaseMissing('notifications', ['type' => TrackSuggestionToReview::class]);
     }

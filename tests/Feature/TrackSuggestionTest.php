@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\TrackSuggestionKind;
+use App\Enums\TrackSuggestionRejectionReason;
 use App\Enums\TrackSuggestionStatus;
 use App\Jobs\ProcessDeletedTrack;
 use App\Jobs\SendDiscordNotification;
@@ -15,8 +16,15 @@ use App\Models\TrackSuggestion;
 use App\Models\User;
 use App\Notifications\NewSuggestion;
 use App\Notifications\TrackSuggestionAccepted;
+use App\Notifications\TrackSuggestionDeclined;
+use App\Notifications\TrackSuggestionToReview;
 use App\Services\TrackSuggestions\AutoAcceptPolicy;
+use App\Services\TrackSuggestions\PlaylistTrackIndex;
+use App\Services\TrackSuggestions\TrackMatcher;
+use App\Services\TrackSuggestions\TrackSuggestionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Mail\Events\MessageSending;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
@@ -81,6 +89,178 @@ class TrackSuggestionTest extends TestCase
             $track->answers()->pluck('value', 'answer_type_id')->mapWithKeys(fn ($value, $type) => [(string) $type => $value])->all(),
         );
         Notification::assertSentTo([$firstPlayer, $secondPlayer], TrackSuggestionAccepted::class, fn (TrackSuggestionAccepted $notification) => $notification->suggestion->is($suggestion));
+    }
+
+    public function test_player_requesting_a_rejected_track_gets_the_same_reason_at_once(): void
+    {
+        Notification::fake();
+        [$room] = $this->createPublicRoom();
+        $suggestion = TrackSuggestion::factory()->matched()->create([
+            'room_id' => $room->id,
+            'provider_id' => self::DEEZER_ID,
+            'status' => TrackSuggestionStatus::Rejected,
+            'rejection_reason' => 'not_well_known',
+        ]);
+        $firstPlayer = $this->createSuggester();
+        $suggestion->requesters()->attach($firstPlayer->id, ['created_at' => now()]);
+        $latePlayer = $this->createSuggester();
+
+        $this->actingAs($latePlayer)->post(route('rooms.suggestions', $room->id), ['tracks' => [self::DEEZER_ID]]);
+
+        $this->assertSame(TrackSuggestionStatus::Rejected, $suggestion->refresh()->status);
+        Notification::assertSentTo($latePlayer, TrackSuggestionDeclined::class, fn (TrackSuggestionDeclined $notification) => $notification->toArray($latePlayer)['rejection_reason'] === 'not_well_known');
+        Notification::assertNotSentTo($firstPlayer, TrackSuggestionDeclined::class);
+    }
+
+    public function test_free_text_request_for_a_track_added_earlier_is_answered(): void
+    {
+        Notification::fake();
+        [$room, $playlist] = $this->createPublicRoom();
+        Track::query()->create([
+            'playlist_id' => $playlist->id,
+            'user_id' => $playlist->user_id,
+            'provider' => 'deezer',
+            'provider_id' => self::DEEZER_ID,
+            'preview_url' => 'deezer://'.self::DEEZER_ID,
+            'artwork_url' => 'https://cdn.example.com/a.jpg',
+        ]);
+        $accepted = TrackSuggestion::factory()->matched()->create([
+            'room_id' => $room->id,
+            'provider_id' => self::DEEZER_ID,
+            'match_key' => app(TrackMatcher::class)->matchKey('Daft Punk', 'One More Time'),
+            'status' => TrackSuggestionStatus::Accepted,
+        ]);
+        $payload = $this->deezerTrackPayload(self::DEEZER_ID, 'Daft Punk', 'One More Time', 900000, '2000-11-30');
+        Http::preventStrayRequests();
+        Http::fake([
+            'api.deezer.com/search*' => Http::response(['data' => [$payload]]),
+            'api.deezer.com/track/'.self::DEEZER_ID => Http::response($payload),
+        ]);
+        $player = $this->createSuggester();
+
+        $this->actingAs($player)->post(route('rooms.suggestions', $room->id), ['suggestion' => 'Daft Punk - One More Time']);
+
+        $this->assertTrue(TrackSuggestion::query()->sole()->is($accepted));
+        Notification::assertSentToTimes($player, TrackSuggestionDeclined::class, 1);
+        Notification::assertSentTo($player, TrackSuggestionDeclined::class, fn (TrackSuggestionDeclined $notification) => $notification->toArray($player)['reason'] === 'already_in_playlist');
+    }
+
+    public function test_asking_again_for_a_song_removed_since_goes_back_to_the_moderators(): void
+    {
+        [$room, $playlist] = $this->createPublicRoom();
+        $moderator = User::factory()->create();
+        $playlist->moderators()->attach($moderator->id);
+        $suggestion = TrackSuggestion::factory()->matched()->create([
+            'room_id' => $room->id,
+            'playlist_id' => $playlist->id,
+            'provider_id' => self::DEEZER_ID,
+            'popularity' => 900000,
+            'status' => TrackSuggestionStatus::Accepted,
+            'reviewed_at' => now()->subMonth(),
+        ]);
+        $track = Track::query()->create([
+            'playlist_id' => $playlist->id, 'user_id' => $moderator->id, 'provider' => 'deezer', 'provider_id' => self::DEEZER_ID,
+            'preview_url' => 'deezer://'.self::DEEZER_ID, 'artwork_url' => 'https://example.com/a.jpg',
+        ]);
+        $this->assertTrue(app(PlaylistTrackIndex::class)->roomContains($room, 'deezer', self::DEEZER_ID, null));
+        (new ProcessDeletedTrack($track))->handle();
+        $answeredPlayer = $this->createSuggester();
+        $suggestion->requesters()->attach($answeredPlayer->id, ['created_at' => now()->subMonth()]);
+        $player = $this->createSuggester();
+
+        $this->actingAs($player)->post(route('rooms.suggestions', $room->id), ['tracks' => [self::DEEZER_ID]]);
+
+        $suggestion->refresh();
+        $this->assertSame(TrackSuggestionStatus::NeedsReview, $suggestion->status);
+        $this->assertSame([AutoAcceptPolicy::REMOVED_SINCE], $suggestion->checks);
+        $this->assertSame($player->id, $suggestion->user_id);
+        $this->assertSame(1, $moderator->unreadNotifications()->where('type', TrackSuggestionToReview::class)->count());
+
+        // Neither the daily run nor another request adds it without a moderator.
+        $this->artisan('suggestions:reevaluate')->assertSuccessful();
+        $this->assertSame(TrackSuggestionStatus::NeedsReview, $suggestion->refresh()->status);
+        $this->assertSame(1, $moderator->unreadNotifications()->where('type', TrackSuggestionToReview::class)->count());
+
+        Notification::fake();
+        app(TrackSuggestionService::class)->reject($suggestion, $moderator, TrackSuggestionRejectionReason::OffTheme);
+
+        Notification::assertSentToTimes($player, TrackSuggestionDeclined::class, 1);
+        Notification::assertNotSentTo($answeredPlayer, TrackSuggestionDeclined::class);
+    }
+
+    public function test_free_text_request_for_a_song_removed_since_goes_back_to_the_moderators(): void
+    {
+        [$room, $playlist] = $this->createPublicRoom();
+        $suggestion = TrackSuggestion::factory()->matched()->create([
+            'room_id' => $room->id,
+            'playlist_id' => $playlist->id,
+            'provider_id' => self::DEEZER_ID,
+            'match_key' => app(TrackMatcher::class)->matchKey('Daft Punk', 'One More Time'),
+            'status' => TrackSuggestionStatus::AlreadyInPlaylist,
+            'source' => 'legacy',
+        ]);
+        $payload = $this->deezerTrackPayload(self::DEEZER_ID, 'Daft Punk', 'One More Time', 900000, '2000-11-30');
+        Http::preventStrayRequests();
+        Http::fake([
+            'api.deezer.com/search*' => Http::response(['data' => [$payload]]),
+            'api.deezer.com/track/'.self::DEEZER_ID => Http::response($payload),
+        ]);
+
+        $this->actingAs($this->createSuggester())->post(route('rooms.suggestions', $room->id), ['suggestion' => 'Daft Punk - One More Time']);
+
+        $this->assertSame($suggestion->id, TrackSuggestion::query()->sole()->id);
+        $this->assertSame(TrackSuggestionStatus::NeedsReview, $suggestion->refresh()->status);
+        $this->assertSame(1, User::query()->findOrFail($playlist->user_id)->unreadNotifications()->where('type', TrackSuggestionToReview::class)->count());
+    }
+
+    public function test_handling_many_suggestions_of_the_same_player_sends_no_email(): void
+    {
+        Queue::fake([SendDiscordNotification::class]);
+        Event::fake([MessageSending::class]);
+        [$room, $playlist] = $this->createPublicRoom();
+        $moderator = User::factory()->create();
+        $playlist->moderators()->attach($moderator->id);
+        $player = User::factory()->create(['email_verified_at' => now()]);
+        $suggestions = TrackSuggestion::factory()->matched()->count(4)->create(['room_id' => $room->id, 'playlist_id' => $playlist->id]);
+        $suggestions->each(fn (TrackSuggestion $suggestion) => $suggestion->requesters()->attach($player->id, ['created_at' => now()]));
+
+        foreach ($suggestions as $index => $suggestion) {
+            $this->actingAs($moderator)
+                ->post(route('playlists.suggestions.'.($index < 3 ? 'accept' : 'reject'), [$playlist, $suggestion]), ['reason' => 'other'])
+                ->assertSessionHasNoErrors();
+        }
+
+        $this->assertSame(4, $player->unreadNotifications()->count());
+        Event::assertNotDispatched(MessageSending::class);
+    }
+
+    public function test_player_follows_their_own_suggestions_only(): void
+    {
+        [$room] = $this->createPublicRoom();
+        $player = User::factory()->create();
+        $rejected = TrackSuggestion::factory()->matched()->create(['room_id' => $room->id, 'status' => TrackSuggestionStatus::Rejected, 'rejection_reason' => 'off_theme']);
+        $notFound = TrackSuggestion::factory()->create(['room_id' => $room->id, 'status' => TrackSuggestionStatus::NotFound]);
+        $message = TrackSuggestion::factory()->message()->create(['room_id' => $room->id]);
+        $rejected->requesters()->attach($player->id, ['created_at' => now()->subDay()]);
+        $notFound->requesters()->attach($player->id, ['created_at' => now()]);
+        $message->requesters()->attach($player->id, ['created_at' => now()]);
+        TrackSuggestion::factory()->matched()->create(['room_id' => $room->id])->requesters()->attach(User::factory()->create()->id, ['created_at' => now()]);
+
+        $this->actingAs($player)
+            ->getJson(route('suggestions.mine'))
+            ->assertOk()
+            ->assertJsonCount(2)
+            ->assertJsonPath('0.id', $notFound->id)
+            ->assertJsonPath('0.status', 'in_review')
+            ->assertJsonPath('1.id', $rejected->id)
+            ->assertJsonPath('1.status', 'rejected')
+            ->assertJsonPath('1.rejection_reason', 'off_theme')
+            ->assertJsonPath('1.room.name', $room->name);
+    }
+
+    public function test_guest_cannot_follow_suggestions(): void
+    {
+        $this->getJson(route('suggestions.mine'))->assertUnauthorized();
     }
 
     public function test_track_a_moderator_removed_is_not_added_back_automatically(): void
