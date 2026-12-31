@@ -140,7 +140,9 @@ function selectLink(event) {
           <div class="versus__player">
             <template v-if="me">
               <img :src="me.photo" alt="" class="versus__avatar versus__avatar--me" />
-              <span class="max-w-full truncate text-sm font-semibold text-white">{{ me.name }} <span class="font-normal text-white/50">({{ __('you') }})</span></span>
+              <span class="max-w-full truncate text-sm font-semibold text-white"
+                >{{ me.name }} <span class="font-normal text-white/50">({{ __('you') }})</span></span
+              >
               <span v-if="me.finished" class="text-2xl font-bold tabular-nums text-joy-mint">{{ numberFormat.format(me.score) }}</span>
             </template>
             <template v-else>
@@ -221,7 +223,7 @@ function selectLink(event) {
           </template>
           <template v-else>
             <h1 ref="verdictHeading" tabindex="-1" class="challenge-display focus:outline-none">
-              {{ status === 'waiting_join' ? __('Score set. Now pass the link around!') : __(':name hasn\'t played yet', { name: rival?.name }) }}
+              {{ status === 'waiting_join' ? __('Score set. Now pass the link around!') : __(":name hasn't played yet", { name: rival?.name }) }}
             </h1>
             <p class="mx-auto mt-3 max-w-md text-white/70">
               {{ status === 'waiting_join' ? __('Whoever opens the link first becomes your rival. They have 7 days to do better.') : __('As soon as they play, the verdict drops here.') }}

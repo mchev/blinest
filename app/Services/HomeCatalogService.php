@@ -21,10 +21,32 @@ class HomeCatalogService
 
     private const HOMEPAGE_CACHE_SECONDS = 60;
 
+    private const PUBLIC_ROOMS_CACHE_KEY = 'homepage-public-rooms-v4';
+
+    private const OFFICIAL_ROOM_INDEX_CACHE_KEY = 'homepage-official-room-index-v2';
+
     public function __construct(private RoomPresenceService $roomPresence) {}
 
     /** @var array<int, int>|null */
     private ?array $memoizedPublicPresenceCounts = null;
+
+    /**
+     * To call when a room changes place in the catalog: the official lists, and the "my rooms" tab of its moderators.
+     */
+    public function forgetRoom(Room $room): void
+    {
+        Cache::forget(self::PUBLIC_ROOMS_CACHE_KEY);
+        Cache::forget(self::OFFICIAL_ROOM_INDEX_CACHE_KEY);
+
+        foreach ($room->moderators()->pluck('users.id') as $moderatorId) {
+            Cache::forget($this->moderatedRoomsCacheKey($moderatorId));
+        }
+    }
+
+    private function moderatedRoomsCacheKey(int $userId): string
+    {
+        return 'homepage-moderatedrooms-'.$userId;
+    }
 
     /**
      * @return array{official: int, community: int}
@@ -42,10 +64,8 @@ class HomeCatalogService
      */
     public function quickPlayRoomId(): ?int
     {
-        $hiddenCategoryIds = config('blinest.homepage_hidden_category_ids', []);
-
         $rooms = collect($this->officialRoomIndex())
-            ->reject(fn (array $row) => in_array($row['category_id'] ?? null, $hiddenCategoryIds, true))
+            ->reject(fn (array $row) => $this->isHiddenFromCatalog($row))
             ->values();
 
         $busiest = $rooms
@@ -181,15 +201,12 @@ class HomeCatalogService
         $categoryIds = $this->resolveCategoryIds($request);
         $pageName = 'catalog';
         $page = Paginator::resolveCurrentPage($pageName);
-        $hiddenCategoryIds = config('blinest.homepage_hidden_category_ids', []);
 
         $sortedIds = collect($this->officialRoomIndex())
             ->when(
                 $categoryIds !== [],
                 fn (Collection $rows) => $rows->whereIn('category_id', $categoryIds),
-                fn (Collection $rows) => $rows->reject(
-                    fn (array $row) => in_array($row['category_id'] ?? null, $hiddenCategoryIds, true),
-                ),
+                fn (Collection $rows) => $rows->reject(fn (array $row) => $this->isHiddenFromCatalog($row)),
             )
             ->pluck('id')
             ->values()
@@ -251,11 +268,22 @@ class HomeCatalogService
     }
 
     /**
+     * Rooms of a hidden category (seasonal ones) only show when filtering on it, unless they are featured.
+     *
+     * @param  array{category_id: int|null, is_featured: bool}  $row
+     */
+    private function isHiddenFromCatalog(array $row): bool
+    {
+        return ! $row['is_featured']
+            && in_array($row['category_id'], config('blinest.homepage_hidden_category_ids', []), true);
+    }
+
+    /**
      * @return list<array{id: int, category_id: int|null, is_featured: bool, subscriptions: int, rounds_count: int, is_playing: bool}>
      */
     private function officialRoomIndex(): array
     {
-        return Cache::remember('homepage-official-room-index-v2', now()->addSeconds(self::HOMEPAGE_CACHE_SECONDS), function () {
+        return Cache::remember(self::OFFICIAL_ROOM_INDEX_CACHE_KEY, now()->addSeconds(self::HOMEPAGE_CACHE_SECONDS), function () {
             $counts = $this->publicRoomPresenceCounts();
 
             $candidates = collect($this->cachedPublicRooms())
@@ -361,41 +389,6 @@ class HomeCatalogService
                 'query' => $request->query(),
             ],
         );
-    }
-
-    /**
-     * @return list<array<string, mixed>>
-     */
-    private function officialRooms(Request $request): array
-    {
-        $counts = $this->publicRoomPresenceCounts();
-
-        $rooms = array_map(
-            fn (array $room) => array_merge($room, [
-                'subscriptions' => $counts[$room['id']] ?? 0,
-            ]),
-            $this->cachedPublicRooms(),
-        );
-
-        $rooms = $this->sortRoomsByPopularity(
-            $this->overlayLiveRoomState($rooms),
-        );
-
-        $hiddenCategoryIds = config('blinest.homepage_hidden_category_ids', []);
-        $categoryIds = $this->resolveCategoryIds($request);
-
-        return collect($rooms)
-            ->when(
-                $categoryIds !== [],
-                fn (Collection $collection) => $collection->filter(
-                    fn (array $room) => in_array($room['category']['id'] ?? null, $categoryIds, true),
-                ),
-                fn (Collection $collection) => $collection->reject(
-                    fn (array $room) => in_array($room['category']['id'] ?? null, $hiddenCategoryIds, true),
-                ),
-            )
-            ->values()
-            ->all();
     }
 
     /**
@@ -505,7 +498,7 @@ class HomeCatalogService
             return [];
         }
 
-        $rooms = Cache::remember('homepage-moderatedrooms-'.$user->id, now()->addDay(), function () use ($user) {
+        $rooms = Cache::remember($this->moderatedRoomsCacheKey($user->id), now()->addDay(), function () use ($user) {
             return $user->moderatedRooms()
                 ->isPrivate()
                 ->with('owner')
@@ -546,7 +539,7 @@ class HomeCatalogService
      */
     private function cachedPublicRooms(): array
     {
-        return Cache::remember('homepage-public-rooms-v4', now()->addSeconds(self::HOMEPAGE_CACHE_SECONDS), function () {
+        return Cache::remember(self::PUBLIC_ROOMS_CACHE_KEY, now()->addSeconds(self::HOMEPAGE_CACHE_SECONDS), function () {
             return Room::query()
                 ->isPublic()
                 ->whereNull('password')

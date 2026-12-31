@@ -58,7 +58,7 @@ Route::middleware(['auth', 'not.guest'])->group(function () {
     Route::get('profile/{user}/score-evolution', [ProfileController::class, 'scoreEvolution'])
         ->name('user.profile.score-evolution');
     Route::get('profile/{user}/likes/{track}/preview', [ProfileController::class, 'likePreview'])
-        ->middleware('throttle:60,1')
+        ->middleware('throttle:60,1,profile-likes-preview')
         ->name('user.profile.likes.preview');
     Route::delete('profile/likes/{track}', [ProfileController::class, 'unlikeTrack'])
         ->name('profiles.likes.delete');

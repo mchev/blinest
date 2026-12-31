@@ -69,7 +69,7 @@ class ChallengePracticeTest extends TestCase
 
         $this->actingAs($user)->postJson(route('challenges.practice.question', $challenge), ['restart' => true])
             ->assertForbidden()
-            ->assertJsonPath('message', 'Finish the challenge before replaying it for fun.');
+            ->assertJsonPath('message', __('Finish the challenge before replaying it for fun.'));
     }
 
     public function test_a_past_daily_can_be_practiced_without_creating_an_attempt(): void
@@ -103,7 +103,7 @@ class ChallengePracticeTest extends TestCase
         $this->practiceAnswer($challenge, 0, 0)->assertOk();
         $this->practiceAnswer($challenge, 0, 0)
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['question' => 'This question has already been answered.']);
+            ->assertJsonValidationErrors(['question' => __('This question has already been answered.')]);
 
         $this->postJson(route('challenges.practice.question', $challenge))->assertJsonPath('question.index', 1);
         $this->postJson(route('challenges.practice.question', $challenge), ['restart' => true])->assertJsonPath('question.index', 0);

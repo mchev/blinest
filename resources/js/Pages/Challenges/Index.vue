@@ -51,9 +51,9 @@ function statusOf(duel) {
         <p class="game-section-kicker">{{ __('New') }}</p>
         <h1 class="challenge-display">
           {{ __('Challenges') }}
-          <span class="challenge-gradient-text block">{{ __('Prove you\'ve got the ear.') }}</span>
+          <span class="challenge-gradient-text block">{{ __("Prove you've got the ear.") }}</span>
         </h1>
-        <p class="max-w-2xl text-white/70">{{ __('Every day, 10 excerpts to measure up against everyone. And to settle a debate with someone close, there\'s the duel. Every point counts toward your level.') }}</p>
+        <p class="max-w-2xl text-white/70">{{ __("Every day, 10 excerpts to measure up against everyone. And to settle a debate with someone close, there's the duel. Every point counts toward your level.") }}</p>
         <p v-if="!canPlay" class="w-fit rounded-xl border border-joy-gold/30 bg-joy-gold/10 px-4 py-2 text-sm text-joy-gold">{{ __('Create your account to enter the arena: your scores, your streak and your wins stay on your profile.') }}</p>
       </header>
 
@@ -87,7 +87,7 @@ function statusOf(duel) {
             </dl>
 
             <div class="mt-6">
-              <h3 class="mb-3 text-sm font-semibold text-white/80">{{ __("Leading the pack") }}</h3>
+              <h3 class="mb-3 text-sm font-semibold text-white/80">{{ __('Leading the pack') }}</h3>
               <DailyLeaderboard :list="daily.leaderboard" :current-user-id="page.props.auth.user?.id" />
             </div>
 
@@ -97,7 +97,7 @@ function statusOf(duel) {
             </Link>
             <Link v-else :href="route('challenges.daily')" class="challenge-cta mt-6">
               <LucideIcon :name="daily.played ? 'trophy' : 'play'" icon-class="h-5 w-5" />
-              {{ daily.played ? __('See my results') : daily.in_progress ? __('Resume the challenge') : __("Take the challenge") }}
+              {{ daily.played ? __('See my results') : daily.in_progress ? __('Resume the challenge') : __('Take the challenge') }}
             </Link>
           </template>
           <p v-else class="mt-6 rounded-xl bg-white/5 px-4 py-6 text-center text-sm text-white/60">{{ __('The daily challenge is not available right now. Come back in a moment!') }}</p>
@@ -165,7 +165,7 @@ function statusOf(duel) {
       <section class="rounded-3xl border border-white/10 bg-brand-deep p-5 sm:p-6" aria-labelledby="hub-xp-title">
         <h2 id="hub-xp-title" class="flex items-center gap-2 text-base font-semibold text-white">
           <LucideIcon name="sparkles" icon-class="h-4 w-4 text-joy-gold" />
-          {{ __('What\'s at stake') }}
+          {{ __("What's at stake") }}
         </h2>
         <ul class="mt-3 grid gap-3 text-sm text-white/70 sm:grid-cols-3">
           <li>{{ __('Daily challenge: 1 XP every 25 points, and up to +30 XP if you keep your streak alive.') }}</li>

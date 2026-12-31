@@ -8,6 +8,7 @@ use App\Models\Playlist;
 use App\Models\Room;
 use App\Models\Track;
 use App\Models\User;
+use App\Services\HomeCatalogService;
 use App\Services\RoomPresenceService;
 use Illuminate\Broadcasting\BroadcastManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -86,6 +87,97 @@ class HomePerformanceTest extends TestCase
                 ->where('catalog_items.data.0.is_featured', true)
                 ->where('catalog_items.data.0.photo', fn ($photo) => is_string($photo) && $photo !== '')
                 ->where('catalog_items.data.1.name', 'Busy Room'));
+    }
+
+    public function test_featuring_a_room_moves_it_first_on_the_home_page_right_away(): void
+    {
+        $category = Category::create(['name' => 'Pop']);
+        $admin = User::factory()->create(['is_administrator' => true]);
+
+        // More than a page of busier rooms: the featured one starts on the second page.
+        $busyRooms = collect(range(1, HomeCatalogService::PER_PAGE))->map(fn (int $number) => Room::create([
+            'name' => "Busy Room {$number}",
+            'user_id' => $admin->id,
+            'category_id' => $category->id,
+            'is_public' => true,
+            'is_featured' => false,
+        ]));
+        $room = Room::create([
+            'name' => 'Quiet Room',
+            'user_id' => $admin->id,
+            'category_id' => $category->id,
+            'is_public' => true,
+            'is_featured' => false,
+        ]);
+        $room->moderators()->attach($admin);
+
+        $this->mock(RoomPresenceService::class, function ($mock) use ($busyRooms): void {
+            $mock->shouldReceive('getMemberCountsForRooms')
+                ->andReturn($busyRooms->mapWithKeys(fn (Room $busyRoom) => [$busyRoom->id => 5])->all());
+        });
+
+        $this->actingAs($admin)
+            ->get(route('home'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('catalog_items.data', fn ($rooms) => ! collect($rooms)->contains('id', $room->id)));
+
+        $this->put(route('rooms.options', $room->id), $this->featuredOptions())->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->get(route('home'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('catalog_items.data.0.id', $room->id)
+                ->where('catalog_items.data.0.is_featured', true));
+    }
+
+    public function test_featuring_a_private_room_updates_the_my_rooms_tab_of_its_moderators(): void
+    {
+        $category = Category::create(['name' => 'Pop']);
+        $moderator = User::factory()->create(['is_guest' => false]);
+        $admin = User::factory()->create(['is_administrator' => true]);
+
+        [$room, $otherRoom] = collect(['Quiet Room', 'Other Room'])->map(function (string $name) use ($moderator, $admin, $category): Room {
+            $room = Room::create([
+                'name' => $name,
+                'user_id' => $moderator->id,
+                'category_id' => $category->id,
+                'is_public' => false,
+                'is_featured' => false,
+            ]);
+            $room->moderators()->attach([$moderator->id, $admin->id]);
+
+            return $room;
+        })->all();
+
+        $this->mock(RoomPresenceService::class, function ($mock) use ($otherRoom): void {
+            $mock->shouldReceive('getMemberCountsForRooms')->andReturn([$otherRoom->id => 5]);
+        });
+
+        $this->actingAs($moderator)
+            ->get(route('home', ['tab' => 'mine']))
+            ->assertInertia(fn (Assert $page) => $page->where('catalog_items.data.0.id', $otherRoom->id));
+
+        $this->actingAs($admin)->put(route('rooms.options', $room->id), $this->featuredOptions())->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->actingAs($moderator)
+            ->get(route('home', ['tab' => 'mine']))
+            ->assertInertia(fn (Assert $page) => $page->where('catalog_items.data.0.id', $room->id));
+    }
+
+    /**
+     * @return array<string, bool|int>
+     */
+    private function featuredOptions(): array
+    {
+        return [
+            'is_featured' => true,
+            'tracks_by_round' => 10,
+            'track_duration' => 30,
+            'pause_between_tracks' => 5,
+            'pause_between_rounds' => 10,
+            'is_chat_active' => true,
+            'is_autostart' => true,
+            'is_random' => true,
+        ];
     }
 
     public function test_to_homepage_array_includes_cached_track_index_when_playing(): void
@@ -335,6 +427,34 @@ class HomePerformanceTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Home/Index')
                 ->where('homepage_hidden_category_ids', [5]));
+    }
+
+    public function test_only_featured_rooms_of_a_hidden_category_show_in_the_official_catalog(): void
+    {
+        $owner = User::factory()->create();
+        $hiddenCategory = Category::create(['name' => 'Christmas']);
+        $regularCategory = Category::create(['name' => 'Pop']);
+        config(['blinest.homepage_hidden_category_ids' => [$hiddenCategory->id]]);
+
+        $makeRoom = fn (string $name, Category $category, bool $isFeatured) => Room::create([
+            'name' => $name,
+            'user_id' => $owner->id,
+            'category_id' => $category->id,
+            'is_public' => true,
+            'is_featured' => $isFeatured,
+        ]);
+        $regularRoom = $makeRoom('Regular Room', $regularCategory, false);
+        $makeRoom('Hidden Room', $hiddenCategory, false);
+        $featuredRoom = $makeRoom('Featured Hidden Room', $hiddenCategory, true);
+
+        $this->mock(RoomPresenceService::class, function ($mock): void {
+            $mock->shouldReceive('getMemberCountsForRooms')->andReturn([]);
+        });
+
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('catalog_items.data', fn ($rooms) => collect($rooms)->pluck('id')->all() === [$featuredRoom->id, $regularRoom->id]));
     }
 
     public function test_homepage_catalog_sections_are_cached(): void

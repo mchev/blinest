@@ -18,6 +18,7 @@ use App\Seo\SeoLandingHtml;
 use App\Services\AssistedAnswerTypes;
 use App\Services\Auth\GuestAuthService;
 use App\Services\Chat\ChatMessagePresenter;
+use App\Services\HomeCatalogService;
 use App\Services\RoomPresenceService;
 use App\Services\Rooms\OfficialRoomRegistry;
 use App\Services\Rooms\RoomContentService;
@@ -391,6 +392,10 @@ class RoomController extends Controller
             $room->update([
                 'is_featured' => $request->is_featured,
             ]);
+
+            if ($room->wasChanged('is_featured')) {
+                app(HomeCatalogService::class)->forgetRoom($room);
+            }
         }
 
         // Room password

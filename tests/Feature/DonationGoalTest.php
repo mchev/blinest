@@ -150,6 +150,7 @@ class DonationGoalTest extends TestCase
             'category_id' => Category::factory()->create()->id,
             'is_public' => true,
             'is_featured' => false,
+            'deleted_at' => null,
         ]);
         $room->moderators()->attach($moderator->id);
 

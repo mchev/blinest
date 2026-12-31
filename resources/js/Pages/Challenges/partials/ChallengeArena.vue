@@ -110,9 +110,7 @@ async function loadQuestion() {
   errorMessage.value = null
 
   try {
-    const { data } = props.practice
-      ? await axios.post(route('challenges.practice.question', props.code), { restart: shouldRestartPractice })
-      : await axios.post(route('challenges.question', props.code))
+    const { data } = props.practice ? await axios.post(route('challenges.practice.question', props.code), { restart: shouldRestartPractice }) : await axios.post(route('challenges.question', props.code))
     shouldRestartPractice = false
     if (data.finished) {
       emit('finished', data.summary)
@@ -221,7 +219,9 @@ onBeforeUnmount(() => {
       <div class="flex items-end justify-between gap-4">
         <div class="hud-stat">
           <span class="hud-stat__label">{{ __('Excerpt') }}</span>
-          <span class="hud-stat__value">{{ Math.min(currentIndex + 1, total) }}<span class="text-base text-white/40">/{{ total }}</span></span>
+          <span class="hud-stat__value"
+            >{{ Math.min(currentIndex + 1, total) }}<span class="text-base text-white/40">/{{ total }}</span></span
+          >
         </div>
         <span v-if="combo > 1" class="combo-badge" :aria-label="__('Combo x:count', { count: combo })">
           <LucideIcon name="flame" icon-class="h-3.5 w-3.5" />

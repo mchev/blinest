@@ -109,7 +109,7 @@ async function onFinished(summary) {
           {{ __(':count excerpts.', { count: challenge.total }) }}
           <span class="challenge-gradient-text block">{{ __('Everyone on equal terms.') }}</span>
         </h1>
-        <p class="mt-4 max-w-xl text-base text-white/70">{{ __('One shot, no second chance. Name it faster than the others and climb today\'s ranking.') }}</p>
+        <p class="mt-4 max-w-xl text-base text-white/70">{{ __("One shot, no second chance. Name it faster than the others and climb today's ranking.") }}</p>
 
         <dl class="mt-8 grid grid-cols-3 gap-2 sm:gap-3">
           <div class="hub-stat">
@@ -142,7 +142,7 @@ async function onFinished(summary) {
         <div class="mt-8 flex flex-col items-center gap-3 sm:flex-row">
           <button type="button" class="challenge-cta w-full sm:w-auto sm:min-w-[16rem]" @click="start">
             <LucideIcon name="play" icon-class="h-5 w-5" />
-            {{ state === 'in_progress' ? __('Resume the challenge') : __('Let\'s go') }}
+            {{ state === 'in_progress' ? __('Resume the challenge') : __("Let's go") }}
           </button>
           <p class="text-sm text-white/55">{{ __('Turn it up: the clock starts with the music.') }}</p>
         </div>
