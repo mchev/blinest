@@ -3,7 +3,7 @@ defineProps({
   name: {
     type: String,
     required: true,
-    validator: (value) => ['circle-slash', 'crown', 'smile-plus', 'calendar-days', 'badge-check', 'flame', 'map-pin', 'sparkles', 'gamepad', 'trophy', 'heart', 'camera', 'coffee', 'snowflake', 'swords', 'share', 'zap', 'check', 'x', 'timer', 'volume', 'volume-off', 'play', 'pause', 'link', 'rematch', 'arrow-right', 'music', 'clock'].includes(value),
+    validator: (value) => ['circle-slash', 'crown', 'smile-plus', 'calendar-days', 'badge-check', 'flame', 'map-pin', 'sparkles', 'gamepad', 'trophy', 'heart', 'camera', 'coffee', 'snowflake', 'swords', 'share', 'zap', 'check', 'x', 'timer', 'volume', 'volume-off', 'play', 'pause', 'link', 'rematch', 'arrow-right', 'music', 'clock', 'copy', 'mail'].includes(value),
   },
   iconClass: {
     type: String,
@@ -172,6 +172,14 @@ defineProps({
     <template v-else-if="name === 'clock'">
       <circle cx="12" cy="12" r="10" />
       <polyline points="12 6 12 12 16 14" />
+    </template>
+    <template v-else-if="name === 'copy'">
+      <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+      <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+    </template>
+    <template v-else-if="name === 'mail'">
+      <rect width="20" height="16" x="2" y="4" rx="2" />
+      <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
     </template>
   </svg>
 </template>

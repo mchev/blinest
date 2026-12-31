@@ -41,6 +41,6 @@ const freeRanks = computed(() => Array.from({ length: Math.max(0, SEATS - props.
       </button>
     </div>
 
-    <ShareModal v-if="showShareModal" :url="room.url" :show="showShareModal" @close="showShareModal = false" />
+    <ShareModal v-if="showShareModal" :room="room" @close="showShareModal = false" />
   </div>
 </template>

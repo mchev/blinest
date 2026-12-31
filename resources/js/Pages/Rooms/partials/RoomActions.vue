@@ -73,7 +73,7 @@ const toggleChat = () => {
       </div>
 
       <PodiumModal v-if="user && showPodiumModal" :room="room" :show="showPodiumModal" @close="showPodiumModal = false" />
-      <ShareModal v-if="showShareModal" :url="room.url" :show="showShareModal" @close="showShareModal = false" />
+      <ShareModal v-if="showShareModal" :room="room" @close="showShareModal = false" />
     </div>
   </div>
 </template>

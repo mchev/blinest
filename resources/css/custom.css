@@ -513,6 +513,31 @@
     @apply absolute inset-0 bg-brand-midnight/80 backdrop-blur-sm;
   }
 
+  /* Share dialog: a sheet at the bottom on phones, a centered card from sm up. */
+  .share-dialog {
+    @apply mx-0 mb-0 mt-auto max-h-[90dvh] w-full max-w-none overflow-y-auto overscroll-contain rounded-t-3xl border-t border-white/10 bg-brand-midnight text-white shadow-2xl shadow-black/60 sm:m-auto sm:max-w-md sm:rounded-2xl sm:border;
+    transition:
+      transform 250ms ease-out,
+      opacity 250ms ease-out;
+
+    &::backdrop {
+      @apply overflow-hidden overscroll-contain bg-brand-midnight/80 backdrop-blur-sm;
+    }
+
+    @starting-style {
+      opacity: 0;
+      transform: translateY(2rem);
+    }
+  }
+
+  .share-target {
+    @apply flex w-full flex-col items-center gap-1.5 rounded-xl px-1 py-2 text-xs font-medium text-white/80 transition hover:bg-white/5 hover:text-white;
+  }
+
+  .share-target__icon {
+    @apply flex h-12 w-12 items-center justify-center rounded-full text-white ring-1 ring-white/10;
+  }
+
   .retro-dropdown-overlay {
     @apply fixed inset-0 bg-brand-midnight/50;
   }
@@ -1829,7 +1854,6 @@
   .room-track-vote__count {
     @apply min-w-[1.25rem] text-center text-[11px] font-semibold tabular-nums leading-none;
   }
-
 
   .room-track-vote--up-active {
     @apply text-brand-accent;
