@@ -1,4 +1,5 @@
 <script setup>
+import { computed } from 'vue'
 import { Link, usePage } from '@inertiajs/vue3'
 import Icon from '@/Components/Icon.vue'
 import LucideIcon from '@/Components/Icons/LucideIcon.vue'
@@ -26,6 +27,7 @@ defineProps({
 const page = usePage()
 const discordInviteUrl = page.props.discord_invite_url
 const { isSnowing, toggleSnow } = useHolidaySnow()
+const isNewYear = computed(() => page.props.holiday_theme === 'new_year')
 </script>
 
 <template>
@@ -67,9 +69,10 @@ const { isSnowing, toggleSnow } = useHolidaySnow()
             </span>
             <span class="text-sm font-semibold text-white">{{ __('Blinest Shop') }}</span>
           </a>
-          <button v-if="page.props.holiday_season" type="button" class="holiday-snow-toggle" @click="toggleSnow">
-            <LucideIcon name="snowflake" icon-class="h-4 w-4 shrink-0 text-brand-accent-light" />
-            {{ isSnowing ? __('Stop the snow') : __('Let it snow') }}
+          <button v-if="page.props.holiday_theme" type="button" class="holiday-snow-toggle" @click="toggleSnow">
+            <LucideIcon :name="isNewYear ? 'sparkles' : 'snowflake'" icon-class="h-4 w-4 shrink-0" :class="isNewYear ? 'text-joy-gold' : 'text-brand-accent-light'" />
+            <template v-if="isNewYear">{{ isSnowing ? __('Stop the confetti') : __('Throw some confetti') }}</template>
+            <template v-else>{{ isSnowing ? __('Stop the snow') : __('Let it snow') }}</template>
           </button>
         </div>
       </HomeSidebarSection>

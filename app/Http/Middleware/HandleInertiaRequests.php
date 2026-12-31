@@ -160,7 +160,7 @@ class HandleInertiaRequests extends Middleware
             ),
             'chat_reactions' => fn () => $chatReactions->emojiCatalog(),
             'discord_invite_url' => fn () => config('blinest.discord_invite_url'),
-            'holiday_season' => fn () => HolidayMode::current()->isActiveOn(now()),
+            'holiday_theme' => fn () => HolidayMode::current()->themeOn(now())?->value,
         ]);
     }
 }

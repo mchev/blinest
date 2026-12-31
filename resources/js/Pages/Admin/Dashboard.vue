@@ -23,7 +23,7 @@ const props = defineProps({
 })
 
 const holidayModeOptions = [
-  { value: 'auto', label: 'Automatique', description: 'Du 1er décembre au 6 janvier' },
+  { value: 'auto', label: 'Automatique', description: 'Du 1er décembre au 6 janvier, avec le thème Nouvel An à partir du 31 décembre' },
   { value: 'on', label: 'Activé', description: 'Toute l’année, jusqu’à désactivation' },
   { value: 'off', label: 'Désactivé', description: 'Aucune décoration' },
 ]
@@ -117,7 +117,7 @@ const regenerateTop10 = () => {
       <div class="grid grid-cols-3 gap-8 border-b border-gray-200 pb-8">
         <div class="prose col-span-1 dark:prose-invert">
           <h3>Mode fêtes de fin d'année</h3>
-          <p>Ajoute de petits tas de neige sur le « B » du logo et sur l'avatar du menu utilisateur, et une neige légère sur la page d'accueil. Les joueurs peuvent couper la neige depuis la barre latérale, et elle n'apparaît pas pour ceux qui ont demandé à réduire les animations.</p>
+          <p>Ajoute de petits tas de neige sur le « B » du logo et sur l'avatar du menu utilisateur, et une neige légère sur la page d'accueil. Du 31 décembre au 6 janvier, le Nouvel An prend le relais : étoiles dorées sur le logo, chapeau de fête sur l'avatar et confettis sur la page d'accueil. Les joueurs peuvent couper l'animation depuis la barre latérale, et elle n'apparaît pas pour ceux qui ont demandé à réduire les animations.</p>
         </div>
         <div class="col-span-2">
           <fieldset class="space-y-3" :disabled="isSavingHolidayMode">

@@ -3,6 +3,7 @@ import { Link, usePage } from '@inertiajs/vue3'
 import Dropdown from '@/Components/Dropdown.vue'
 import LanguageSwitcher from '@/Components/LanguageSwitcher.vue'
 import UserAvatar from '@/Components/UserAvatar.vue'
+import PartyHat from '@/Components/Holiday/PartyHat.vue'
 import SnowCap from '@/Components/Holiday/SnowCap.vue'
 
 const page = usePage()
@@ -21,7 +22,8 @@ const isUrl = (...urls) => {
     <template #default>
       <div class="group flex cursor-pointer select-none items-center">
         <div class="relative mr-1 whitespace-nowrap">
-          <SnowCap v-if="page.props.holiday_season" class="pointer-events-none absolute -top-[7px] left-0 z-10 w-10" />
+          <PartyHat v-if="page.props.holiday_theme === 'new_year'" class="pointer-events-none absolute -right-[3px] -top-[9px] z-10 w-4 rotate-[28deg]" />
+          <SnowCap v-else-if="page.props.holiday_theme" class="pointer-events-none absolute -top-[7px] left-0 z-10 w-10" />
           <UserAvatar :user="user" img-class="h-10 w-10 rounded-full border-2 border-white/20 transition-colors group-hover:border-brand-accent" crown-size="sm" />
         </div>
       </div>

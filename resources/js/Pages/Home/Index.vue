@@ -7,6 +7,7 @@ import HomeSectionHeader from './partials/HomeSectionHeader.vue'
 import HomeSidebar from './partials/HomeSidebar.vue'
 import PublicRoomsGrid from './partials/PublicRoomsGrid.vue'
 import DonationGoalMobileBar from '@/Components/Donations/DonationGoalMobileBar.vue'
+import HolidayConfetti from '@/Components/Holiday/HolidayConfetti.vue'
 import HolidaySnow from '@/Components/Holiday/HolidaySnow.vue'
 import ChallengeModes from './partials/ChallengeModes.vue'
 import LucideIcon from '@/Components/Icons/LucideIcon.vue'
@@ -43,7 +44,8 @@ onMounted(() => {
 
 <template>
   <Layout>
-    <HolidaySnow v-if="$page.props.holiday_season" />
+    <HolidayConfetti v-if="$page.props.holiday_theme === 'new_year'" />
+    <HolidaySnow v-else-if="$page.props.holiday_theme" />
     <h1 class="sr-only">Blinest : {{ __('Home meta title') }}</h1>
 
     <!-- Search Results -->

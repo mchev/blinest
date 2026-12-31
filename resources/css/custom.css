@@ -412,6 +412,26 @@
     }
   }
 
+  /* ── New Year confetti (home): same sky and motion controls as the snow ── */
+  .holiday-confetti__piece {
+    @apply absolute left-0 top-0;
+    width: var(--flake-size);
+    height: calc(var(--flake-size) * 1.6);
+    border-radius: 1px;
+    opacity: var(--flake-opacity);
+    background: rgb(var(--confetti-color));
+    translate: var(--flake-x) -2vh;
+    rotate: 1 0.6 0.4 0deg;
+    animation: holiday-confetti-fall var(--flake-duration) linear var(--flake-delay) infinite;
+  }
+
+  @keyframes holiday-confetti-fall {
+    to {
+      translate: calc(var(--flake-x) + var(--flake-drift)) 102vh;
+      rotate: 1 0.6 0.4 var(--confetti-spin);
+    }
+  }
+
   .holiday-snow-toggle {
     @apply col-span-2 inline-flex min-h-[2.5rem] items-center justify-center gap-2 rounded-xl border border-white/10 px-3 text-sm font-medium text-white/80 transition-colors duration-200 hover:border-white/20 hover:bg-white/[0.06] hover:text-white;
 
@@ -421,9 +441,11 @@
     }
   }
 
-  /* ── Holiday snow piles (logo, avatar) ── */
+  /* ── Holiday touches (logo, avatar) ── */
   .snow-cap,
-  .logo-snow {
+  .logo-snow,
+  .party-hat,
+  .logo-stars {
     filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.35));
   }
 

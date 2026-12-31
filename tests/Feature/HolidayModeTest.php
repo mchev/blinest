@@ -14,29 +14,32 @@ class HolidayModeTest extends TestCase
     use RefreshDatabase;
 
     /**
-     * @return array<string, array{0: HolidayMode, 1: string, 2: bool}>
+     * @return array<string, array{0: HolidayMode, 1: string, 2: string|null}>
      */
     public static function seasonProvider(): array
     {
         return [
-            'auto before the season' => [HolidayMode::Auto, '2026-11-30', false],
-            'auto on december 1st' => [HolidayMode::Auto, '2026-12-01', true],
-            'auto on epiphany' => [HolidayMode::Auto, '2027-01-06', true],
-            'auto after epiphany' => [HolidayMode::Auto, '2027-01-07', false],
-            'forced on outside the season' => [HolidayMode::On, '2026-06-15', true],
-            'forced off during the season' => [HolidayMode::Off, '2026-12-24', false],
+            'auto before the season' => [HolidayMode::Auto, '2026-11-30', null],
+            'auto on december 1st' => [HolidayMode::Auto, '2026-12-01', 'winter'],
+            'auto on december 30th' => [HolidayMode::Auto, '2026-12-30', 'winter'],
+            'auto on new year\'s eve' => [HolidayMode::Auto, '2026-12-31', 'new_year'],
+            'auto on epiphany' => [HolidayMode::Auto, '2027-01-06', 'new_year'],
+            'auto after epiphany' => [HolidayMode::Auto, '2027-01-07', null],
+            'forced on outside the season' => [HolidayMode::On, '2026-06-15', 'winter'],
+            'forced on after epiphany' => [HolidayMode::On, '2027-01-07', 'winter'],
+            'forced off during the season' => [HolidayMode::Off, '2026-12-31', null],
         ];
     }
 
     #[DataProvider('seasonProvider')]
-    public function test_pages_share_whether_the_holiday_season_is_active(HolidayMode $mode, string $date, bool $expected): void
+    public function test_pages_share_the_holiday_theme_of_the_day(HolidayMode $mode, string $date, ?string $expected): void
     {
         Setting::put(HolidayMode::SETTING_KEY, $mode->value);
         $this->travelTo($date);
 
         $this->actingAs(User::factory()->create())
             ->get(route('home'))
-            ->assertInertia(fn ($page) => $page->where('holiday_season', $expected));
+            ->assertInertia(fn ($page) => $page->where('holiday_theme', $expected));
     }
 
     public function test_administrator_can_change_the_holiday_mode(): void

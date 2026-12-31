@@ -31,4 +31,9 @@ enum HolidayMode: string
             self::Auto => $date->month === 12 || ($date->month === 1 && $date->day <= 6),
         };
     }
+
+    public function themeOn(CarbonInterface $date): ?HolidayTheme
+    {
+        return $this->isActiveOn($date) ? HolidayTheme::forDate($date) : null;
+    }
 }
